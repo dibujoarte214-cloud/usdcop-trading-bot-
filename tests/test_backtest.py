@@ -13,6 +13,8 @@ class BacktestTests(unittest.TestCase):
         result = backtest_long_usd(self.data, entry_score=6, exit_score=-6)
         self.assertEqual(result["no_trade_final_cop"], 100000)
         self.assertEqual(result["no_trade_return_pct"], 0.0)
+        self.assertIn("strategy_max_drawdown_pct", result)
+        self.assertEqual(len(result["equity_curve"]), len(self.data) - 1)
 
     def test_costs_reduce_buy_and_hold_result(self):
         free = backtest_long_usd(self.data, entry_score=6, exit_score=-6)
@@ -42,6 +44,10 @@ class BacktestTests(unittest.TestCase):
         broken.iloc[220, broken.columns.get_loc("close")] = float("inf")
         with self.assertRaises(ValueError):
             backtest_long_usd(broken)
+
+    def test_rejects_buy_fixed_fee_equal_to_capital(self):
+        with self.assertRaises(ValueError):
+            backtest_long_usd(self.data, buy_fixed_cop=100000)
 
     def test_rejects_non_finite_costs(self):
         with self.assertRaises(ValueError):
