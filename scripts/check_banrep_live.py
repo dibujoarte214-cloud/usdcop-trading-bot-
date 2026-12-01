@@ -5,6 +5,12 @@ GitHub Actions can reach the real service and that the current CSV response
 matches the adapter. It does not treat TRM as an intraday or Littio quote.
 """
 from datetime import date, timedelta
+from pathlib import Path
+import sys
+
+# When executed as ``python scripts/check_banrep_live.py``, Python puts the
+# scripts directory (not the repository root) first on sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from data.banrep import fetch_trm_history
 
