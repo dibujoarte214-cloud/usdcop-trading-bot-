@@ -4,6 +4,8 @@ import numpy as np
 import yfinance as yf
 import plotly.graph_objects as go
 
+from data.quality import validate_market_data
+
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
 st.title("USD/COP Intelligence")
 st.caption("Analista de mercado + calculadora de compra/venta al contado en Littio. No ejecuta operaciones.")
@@ -37,6 +39,19 @@ def signal(x):
 st.sidebar.info("Referencia de mercado: Yahoo Finance COP=X. No equivale al precio ejecutable de Littio.")
 if st.sidebar.button("Actualizar datos"): st.cache_data.clear(); st.rerun()
 raw=get_data()
+quality_report = validate_market_data(raw, min_rows=250)
+if quality_report.status == "REJECTED":
+    st.error("Datos rechazados: no se calcularán señales técnicas.")
+    for issue in quality_report.issues:
+        st.write(f"- {issue}")
+    raw = pd.DataFrame()
+elif quality_report.status == "WARNING":
+    st.warning("Calidad de datos con advertencias. Interpreta las señales con cautela.")
+    for warning in quality_report.warnings:
+        st.write(f"- {warning}")
+else:
+    st.success("Controles básicos de calidad de datos superados.")
+
 tabs=st.tabs(["Resumen","Semanal","Mensual","Calculadora Littio","Fundamentales"])
 
 if raw.empty:
