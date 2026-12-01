@@ -45,7 +45,7 @@ def signal(x):
     s += 1 if z.rsi>55 else (-1 if z.rsi<45 else 0)
     return ("Sesgo alcista" if s>=3 else "Sesgo bajista" if s<=-3 else "Neutral / esperar"),s,z
 
-st.sidebar.info("Referencia de mercado: Yahoo Finance COP=X. No equivale al precio ejecutable de Littio.")
+st.sidebar.warning("Yahoo Finance COP=X es una referencia secundaria y provisional. No es una cotización ejecutable de Littio ni una fuente suficiente para autorizar operaciones.")
 if st.sidebar.button("Actualizar datos"): st.cache_data.clear(); st.rerun()
 raw=get_data()
 source_metadata = build_market_data_metadata(raw)
@@ -88,7 +88,8 @@ else:
         fig.add_trace(go.Scatter(x=daily.tail(260).index,y=daily.tail(260).close,name="USD/COP"))
         for col in ["ema20","ema50","ema200"]: fig.add_trace(go.Scatter(x=daily.tail(260).index,y=daily.tail(260)[col],name=col.upper()))
         st.plotly_chart(fig,use_container_width=True)
-        st.caption("Puntuación heurística, no representa una probabilidad estadística de acierto.")
+        st.warning("ANÁLISIS EXPLORATORIO: este sesgo se calcula con Yahoo Finance COP=X, una fuente secundaria/provisional. No debe usarse por sí solo para comprar o vender. Contrasta siempre con la TRM oficial y, sobre todo, con las cotizaciones reales de compra y venta de Littio.")
+        st.caption("Puntuación heurística; no representa una probabilidad estadística de acierto ni demuestra una ventaja después de costos.")
     with tabs[1]:
         lab,sc,last=signal(daily); st.metric("Sesgo semanal (velas diarias)",lab,f"{sc:+d}/5"); st.write(f"RSI: {last.rsi:.1f}")
     with tabs[2]:
