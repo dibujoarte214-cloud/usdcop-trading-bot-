@@ -42,13 +42,13 @@ class MarketDataQualityTests(unittest.TestCase):
         report = validate_market_data(invalid, now=self.now)
         self.assertEqual(report.status, "REJECTED")
 
-    def test_stale_data_returns_warning(self):
+    def test_stale_data_is_rejected(self):
         old = self.valid.copy()
         old.index = old.index - pd.Timedelta(days=20)
         report = validate_market_data(old, now=self.now, min_rows=5)
-        self.assertEqual(report.status, "WARNING")
-        self.assertTrue(report.is_usable)
-        self.assertTrue(any("desactualizado" in warning for warning in report.warnings))
+        self.assertEqual(report.status, "REJECTED")
+        self.assertFalse(report.is_usable)
+        self.assertTrue(any("bloquean las señales" in issue for issue in report.issues))
 
     def test_inconsistent_ohlc_is_rejected(self):
         invalid = self.valid.copy()
