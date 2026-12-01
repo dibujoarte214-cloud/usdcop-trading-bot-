@@ -65,7 +65,7 @@ def backtest_long_usd(
     frame = frame.dropna().sort_index()
     if len(frame) < 205:
         raise ValueError("Histórico insuficiente: se requieren al menos 205 sesiones.")
-    if not frame[["open", "close"]].map(lambda column: column.map(math.isfinite)).all().all():
+    if not frame[["open", "close"]].apply(lambda column: column.map(math.isfinite)).all().all():
         raise ValueError("El histórico contiene precios no finitos.")
     if (frame[["open", "close"]] <= 0).any().any():
         raise ValueError("El histórico contiene precios no positivos.")
