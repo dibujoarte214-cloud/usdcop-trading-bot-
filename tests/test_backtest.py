@@ -14,7 +14,10 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["no_trade_final_cop"], 100000)
         self.assertEqual(result["no_trade_return_pct"], 0.0)
         self.assertIn("strategy_max_drawdown_pct", result)
-        self.assertEqual(len(result["equity_curve"]), len(self.data) - 1)
+        self.assertEqual(len(result["equity_curve"]), len(self.data))
+        self.assertEqual(result["equity_curve"].iloc[0], 100000.0)
+        self.assertLessEqual(result["strategy_max_drawdown_pct"], 0.0)
+        self.assertLessEqual(result["buy_hold_max_drawdown_pct"], 0.0)
 
     def test_costs_reduce_buy_and_hold_result(self):
         free = backtest_long_usd(self.data, entry_score=6, exit_score=-6)
