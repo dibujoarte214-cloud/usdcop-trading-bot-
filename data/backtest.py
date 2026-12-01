@@ -5,6 +5,7 @@ No modela liquidez, deslizamiento intradía ni disponibilidad real de Littio.
 """
 from __future__ import annotations
 
+import math
 import pandas as pd
 
 
@@ -17,7 +18,9 @@ def technical_score(close: pd.Series) -> pd.Series:
     delta = c.diff()
     gain = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=True).mean()
     loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=True).mean()
-    rsi = 100 - 100 / (1 + gain / loss.replace(0, float("nan")))
+    rs = gain / loss.replace(0, float("nan"))
+    rsi = 100 - 100 / (1 + rs)
+    rsi = rsi.where(loss != 0, gain.map(lambda value: 100.0 if value > 0 else 50.0))
     macd = c.ewm(span=12, adjust=True).mean() - c.ewm(span=26, adjust=True).mean()
     macd_signal = macd.ewm(span=9, adjust=True).mean()
     score = (
@@ -49,6 +52,9 @@ def backtest_long_usd(
     """
     if data is None or data.empty or not {"open", "close"}.issubset(data.columns):
         raise ValueError("Se requiere histórico no vacío con columnas open y close.")
+    numeric_inputs = [initial_cop, buy_fee_pct, sell_fee_pct, buy_fixed_cop, sell_fixed_cop]
+    if not all(math.isfinite(float(value)) for value in numeric_inputs):
+        raise ValueError("Capital y costes deben ser números finitos.")
     if initial_cop <= 0 or min(buy_fee_pct, sell_fee_pct, buy_fixed_cop, sell_fixed_cop) < 0:
         raise ValueError("Capital y costes deben ser válidos y no negativos.")
     if buy_fee_pct >= 100 or sell_fee_pct >= 100:
@@ -77,18 +83,24 @@ def backtest_long_usd(
                 cash, in_usd = 0.0, True
                 trades.append({"date": frame.index[i], "side": "BUY", "price": price})
         elif in_usd and decision == -1:
-            cash = usd * price * (1 - sell_fee_pct / 100) - sell_fixed_cop
+            gross_proceeds = usd * price * (1 - sell_fee_pct / 100)
+            if gross_proceeds < sell_fixed_cop:
+                raise ValueError("El cargo fijo de venta supera el producto neto de la operación.")
+            cash = gross_proceeds - sell_fixed_cop
             usd, in_usd = 0.0, False
             trades.append({"date": frame.index[i], "side": "SELL", "price": price})
     final_price = float(frame.iloc[-1]["close"])
     strategy_value = cash + usd * final_price
-    strategy_liquidation = (
-        usd * final_price * (1 - sell_fee_pct / 100) - sell_fixed_cop
-        if in_usd else cash
-    )
+    final_gross_proceeds = usd * final_price * (1 - sell_fee_pct / 100)
+    if in_usd and final_gross_proceeds < sell_fixed_cop:
+        raise ValueError("El cargo fijo de venta supera el producto de la liquidación final.")
+    strategy_liquidation = final_gross_proceeds - sell_fixed_cop if in_usd else cash
     first_execution_price = float(frame.iloc[1]["open"])
     held_usd = ((initial_cop - buy_fixed_cop) / first_execution_price) * (1 - buy_fee_pct / 100)
-    buy_hold_value = held_usd * final_price * (1 - sell_fee_pct / 100) - sell_fixed_cop
+    buy_hold_gross = held_usd * final_price * (1 - sell_fee_pct / 100)
+    if buy_hold_gross < sell_fixed_cop:
+        raise ValueError("El cargo fijo de venta supera el producto de comprar y mantener.")
+    buy_hold_value = buy_hold_gross - sell_fixed_cop
     pct = lambda value: (value / initial_cop - 1) * 100
     return {
         "initial_cop": initial_cop,
@@ -99,7 +111,8 @@ def backtest_long_usd(
         "buy_hold_return_pct": pct(buy_hold_value),
         "no_trade_final_cop": initial_cop,
         "no_trade_return_pct": 0.0,
-        "trade_count": len(trades),
+        "transaction_count": len(trades),
+        "completed_round_trips": sum(1 for trade in trades if trade["side"] == "SELL"),
         "trades": trades,
         "start_date": frame.index[1].isoformat(),
         "end_date": frame.index[-1].isoformat(),
