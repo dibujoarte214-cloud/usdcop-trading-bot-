@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from data.banrep import BanrepDataError, fetch_trm_history
 from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
+from data.backtest import backtest_long_usd
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
 st.title("USD/COP Intelligence")
@@ -80,7 +81,7 @@ with st.expander("Procedencia y antigüedad de los datos"):
     st.write(f"**Fechas duplicadas:** {source_metadata['duplicate_timestamps']}")
     st.write(f"**Fechas ordenadas:** {'Sí' if source_metadata['sorted_timestamps'] else 'No'}")
 
-tabs=st.tabs(["Resumen","Semanal","Mensual","TRM oficial BanRep","Calculadora Littio","Fundamentales"])
+tabs=st.tabs(["Resumen","Semanal","Mensual","TRM oficial BanRep","Calculadora Littio","Backtesting experimental","Fundamentales"])
 
 if raw.empty:
     st.warning("No fue posible obtener el histórico USD/COP. Intenta actualizar más tarde.")
@@ -163,6 +164,56 @@ with tabs[4]:
     st.info("Supuesto del simulador: el cargo fijo de compra se descuenta de los COP antes de convertir; la comisión porcentual de compra reduce los USD recibidos; la comisión porcentual y el cargo fijo de venta se descuentan de los COP al salir. Ajusta estos campos según el detalle real de Littio.")
     st.warning("Estimación manual, no una orden ni una garantía de ejecución. Si Littio aplica un cargo de otra forma, usa el monto neto que realmente recibirías para contrastar el cálculo.")
 with tabs[5]:
+    st.subheader("Backtesting histórico — estrategia técnica exploratoria")
+    st.warning("Simulación sobre COP=X de Yahoo Finance, no precios ejecutables de Littio. No prueba rentabilidad futura. Incluye las comisiones y cargos que introduzcas, pero no modela deslizamiento, impuestos, liquidez ni diferencias de cotización.")
+    if raw.empty or not {"open", "close"}.issubset(raw.columns):
+        st.error("No hay datos OHLC utilizables para ejecutar el backtest.")
+    else:
+        bt_col1, bt_col2 = st.columns(2)
+        with bt_col1:
+            bt_capital = st.number_input("Capital inicial del backtest (COP)", min_value=1000.0, value=100000.0, step=10000.0, key="bt_capital")
+            bt_years = st.selectbox("Periodo histórico", [1, 2, 3, 5], index=3, format_func=lambda value: f"Últimos {value} años")
+            bt_buy_fee = st.number_input("Comisión de compra (%)", min_value=0.0, max_value=99.99, value=0.0, step=0.1, key="bt_buy_fee")
+            bt_buy_fixed = st.number_input("Cargo fijo de compra (COP)", min_value=0.0, value=0.0, step=100.0, key="bt_buy_fixed")
+        with bt_col2:
+            bt_sell_fee = st.number_input("Comisión de venta (%)", min_value=0.0, max_value=99.99, value=0.0, step=0.1, key="bt_sell_fee")
+            bt_sell_fixed = st.number_input("Cargo fijo de venta (COP)", min_value=0.0, value=0.0, step=100.0, key="bt_sell_fixed")
+            bt_entry = st.slider("Puntuación mínima para comprar", min_value=1, max_value=5, value=3, key="bt_entry")
+            bt_exit = st.slider("Puntuación máxima para vender", min_value=-5, max_value=-1, value=-3, key="bt_exit")
+        st.caption("La señal se calcula al cierre de una sesión y la operación se simula en la apertura de la siguiente. La estrategia solo mantiene USD o COP: no usa apalancamiento ni posiciones cortas.")
+        try:
+            bt_start = raw.index.max() - pd.Timedelta(days=365 * bt_years)
+            bt_data = raw.loc[raw.index >= bt_start, ["open", "close"]].copy()
+            result = backtest_long_usd(bt_data, initial_cop=bt_capital, buy_fee_pct=bt_buy_fee, sell_fee_pct=bt_sell_fee, buy_fixed_cop=bt_buy_fixed, sell_fixed_cop=bt_sell_fixed, entry_score=bt_entry, exit_score=bt_exit)
+            st.caption(f"Periodo evaluado: {result['start_date'][:10]} a {result['end_date'][:10]} · {len(bt_data)} observaciones")
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Estrategia técnica", f"${result['strategy_final_cop']:,.0f} COP", f"{result['strategy_return_pct']:+.2f}%")
+            m2.metric("Comprar y mantener USD", f"${result['buy_hold_final_cop']:,.0f} COP", f"{result['buy_hold_return_pct']:+.2f}%")
+            m3.metric("No operar", f"${result['no_trade_final_cop']:,.0f} COP", "0.00%")
+            d1, d2, d3 = st.columns(3)
+            d1.metric("Caída máxima estrategia", f"{result['strategy_max_drawdown_pct']:.2f}%")
+            d2.metric("Caída máxima comprar y mantener", f"{result['buy_hold_max_drawdown_pct']:.2f}%")
+            d3.metric("Ciclos completos compra/venta", result["completed_round_trips"])
+            equity_fig = go.Figure()
+            equity_fig.add_trace(go.Scatter(x=result["equity_curve"].index, y=result["equity_curve"].values, name="Estrategia (valor diario)"))
+            equity_fig.add_hline(y=bt_capital, line_dash="dash", annotation_text="Capital inicial")
+            equity_fig.update_layout(xaxis_title="Fecha", yaxis_title="COP (valor estimado)", margin={"l": 10, "r": 10, "t": 20, "b": 10})
+            st.plotly_chart(equity_fig, use_container_width=True)
+            st.write(f"Transacciones: {result['transaction_count']} (compras y ventas por separado)")
+            if result["trades"]:
+                st.dataframe(pd.DataFrame(result["trades"]), use_container_width=True, hide_index=True)
+            else:
+                st.info("La estrategia no encontró operaciones con estos umbrales.")
+            st.caption(result["warning"])
+            if result["strategy_return_pct"] <= result["buy_hold_return_pct"] and result["strategy_return_pct"] <= 0:
+                st.warning("En este periodo y con estos costos, la estrategia no superó comprar y mantener ni conservar COP. No hay ventaja histórica demostrada.")
+            elif result["strategy_return_pct"] <= result["buy_hold_return_pct"]:
+                st.warning("En este periodo la estrategia no superó comprar y mantener USD. No hay evidencia de que el cambio frecuente mejore el resultado.")
+            else:
+                st.info("La estrategia superó las referencias en este periodo histórico concreto. Esto no demuestra que vaya a repetirlo.")
+        except (ValueError, KeyError, TypeError) as exc:
+            st.error(f"No se pudo ejecutar el backtest: {exc}")
+with tabs[6]:
     st.subheader("Variables fundamentales que añadiremos")
     st.markdown("- DXY y fortaleza global del dólar\n- Petróleo Brent\n- Tasas de la Fed y Banco de la República\n- Inflación, déficit fiscal y riesgo país\n- Calendario económico y noticias verificadas")
     st.info("La puntuación fundamental automática y el backtesting están pendientes. Esta versión no inventa noticias ni datos.")
