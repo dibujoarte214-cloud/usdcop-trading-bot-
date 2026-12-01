@@ -9,6 +9,7 @@ from data.banrep import BanrepDataError, fetch_trm_history
 from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
 from data.backtest import backtest_long_usd
+from data.technical import calculate_indicators
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
 st.title("USD/COP Intelligence")
@@ -29,15 +30,7 @@ def get_official_trm():
     return fetch_trm_history(start, end)
 
 def indicators(d):
-    x=d.copy(); c=x["close"]
-    x["ema20"]=c.ewm(span=20).mean(); x["ema50"]=c.ewm(span=50).mean(); x["ema200"]=c.ewm(span=200).mean()
-    delta=c.diff(); gain=delta.clip(lower=0).ewm(alpha=1/14).mean(); loss=(-delta.clip(upper=0)).ewm(alpha=1/14).mean()
-    rs=gain/loss.replace(0,np.nan)
-    x["rsi"]=100-100/(1+rs)
-    x["rsi"]=x["rsi"].where(loss != 0, np.where(gain != 0, 100.0, 50.0))
-    x["macd"]=c.ewm(span=12).mean()-c.ewm(span=26).mean()
-    x["macd_signal"]=x["macd"].ewm(span=9).mean()
-    return x.dropna()
+    return calculate_indicators(d)
 
 def signal(x):
     z=x.iloc[-1]; s=0
@@ -94,8 +87,22 @@ else:
         a,b,c=st.columns(3); a.metric("Último cierre",f"${last.close:,.2f} COP"); b.metric("Fecha",daily.index[-1].strftime("%d/%m/%Y")); c.metric("Sesgo técnico",lab,f"{sc:+d}/5")
         fig=go.Figure()
         fig.add_trace(go.Scatter(x=daily.tail(260).index,y=daily.tail(260).close,name="USD/COP"))
-        for col in ["ema20","ema50","ema200"]: fig.add_trace(go.Scatter(x=daily.tail(260).index,y=daily.tail(260)[col],name=col.upper()))
+        chart_data = daily.tail(260)
+        for col in ["ema20", "ema50", "ema200"]:
+            fig.add_trace(go.Scatter(x=chart_data.index, y=chart_data[col], name=col.upper()))
+        fig.add_trace(go.Scatter(x=chart_data.index, y=chart_data["bb_upper"], name="Banda superior", line={"dash": "dot"}))
+        fig.add_trace(go.Scatter(x=chart_data.index, y=chart_data["bb_lower"], name="Banda inferior", line={"dash": "dot"}))
         st.plotly_chart(fig,use_container_width=True)
+        t1, t2, t3, t4 = st.columns(4)
+        t1.metric("RSI (14)", f"{last.rsi:.1f}")
+        t2.metric("ATR (14)", f"${last.atr14:,.2f} COP")
+        t3.metric("Volatilidad anualizada (20)", f"{last.volatility20_pct:.2f}%")
+        t4.metric("Ancho bandas Bollinger", f"{last.bb_width_pct:.2f}%")
+        s1, s2, s3 = st.columns(3)
+        s1.metric("Soporte 20 sesiones", f"${last.support20:,.2f}")
+        s2.metric("Resistencia 20 sesiones", f"${last.resistance20:,.2f}")
+        breakout = "Ruptura alcista" if last.breakout_up else ("Ruptura bajista" if last.breakout_down else "Sin ruptura")
+        s3.metric("Estado de ruptura", breakout)
         st.warning("ANÁLISIS EXPLORATORIO: este sesgo se calcula con Yahoo Finance COP=X, una fuente secundaria/provisional. No debe usarse por sí solo para comprar o vender. Contrasta siempre con la TRM oficial y, sobre todo, con las cotizaciones reales de compra y venta de Littio.")
         st.caption("Puntuación heurística; no representa una probabilidad estadística de acierto ni demuestra una ventaja después de costos.")
     with tabs[1]:
