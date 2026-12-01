@@ -108,8 +108,9 @@ def validate_market_data(
             current = current.replace(tzinfo=timezone.utc)
         age_days = max(0.0, (current.astimezone(timezone.utc) - latest.to_pydatetime()).total_seconds() / 86400)
         if age_days > max_age_days:
-            warnings.append(
-                f"El último dato tiene {age_days:.1f} días; puede estar desactualizado."
+            issues.append(
+                f"El último dato tiene {age_days:.1f} días y supera el límite de "
+                f"{max_age_days:.1f}; se bloquean las señales por antigüedad."
             )
 
         ordered = pd.DatetimeIndex(valid_dates).sort_values()
