@@ -5,6 +5,7 @@ import yfinance as yf
 import plotly.graph_objects as go
 
 from data.quality import validate_market_data
+from data.provenance import build_market_data_metadata
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
 st.title("USD/COP Intelligence")
@@ -39,6 +40,7 @@ def signal(x):
 st.sidebar.info("Referencia de mercado: Yahoo Finance COP=X. No equivale al precio ejecutable de Littio.")
 if st.sidebar.button("Actualizar datos"): st.cache_data.clear(); st.rerun()
 raw=get_data()
+source_metadata = build_market_data_metadata(raw)
 quality_report = validate_market_data(raw, min_rows=250)
 if quality_report.status == "REJECTED":
     st.error("Datos rechazados: no se calcularán señales técnicas.")
@@ -51,6 +53,17 @@ elif quality_report.status == "WARNING":
         st.write(f"- {warning}")
 else:
     st.success("Controles básicos de calidad de datos superados.")
+
+with st.expander("Procedencia y antigüedad de los datos"):
+    st.write(f"**Fuente:** {source_metadata['provider']}")
+    st.write(f"**Instrumento:** {source_metadata['instrument']}")
+    st.write(f"**Consulta realizada (UTC):** {source_metadata['retrieved_at_utc']}")
+    st.write(f"**Última observación del mercado:** {source_metadata['latest_observation'] or 'No disponible'}")
+    st.write(f"**Observaciones recibidas:** {source_metadata['observations']}")
+    if source_metadata["age_days"] is not None:
+        st.write(f"**Antigüedad de la última observación:** {source_metadata['age_days']:.2f} días")
+    st.write(f"**Fechas duplicadas:** {source_metadata['duplicate_timestamps']}")
+    st.write(f"**Fechas ordenadas:** {'Sí' if source_metadata['sorted_timestamps'] else 'No'}")
 
 tabs=st.tabs(["Resumen","Semanal","Mensual","Calculadora Littio","Fundamentales"])
 
