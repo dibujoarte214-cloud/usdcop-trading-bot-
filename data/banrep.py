@@ -36,6 +36,7 @@ def fetch_trm_history(
     params = {
         "startPeriod": start.isoformat(),
         "endPeriod": end.isoformat(),
+        "dimensionAtObservation": "TIME_PERIOD",
         "detail": "full",
         "format": "csv",
     }
@@ -50,8 +51,8 @@ def fetch_trm_history(
     except (ValueError, pd.errors.ParserError) as exc:
         raise BanrepDataError("La respuesta SDMX de BanRep no contiene un CSV válido.") from exc
 
-    # BanRep's SDMX CSV examples expose Fecha/Valor; retain standard SDMX names
-    # as fallbacks in case the provider changes its presentation labels.
+    # The October 2026 BanRep SDMX guide's CSV example uses Fecha/Valor.
+    # Standard SDMX column names remain as fallbacks for compatible responses.
     date_column = next(
         (name for name in ("Fecha", "TIME_PERIOD", "TIME_PERIOD_START") if name in frame.columns),
         None,
