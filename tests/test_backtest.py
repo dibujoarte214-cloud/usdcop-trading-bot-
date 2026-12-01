@@ -31,6 +31,18 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["transaction_count"], 0)
         self.assertEqual(result["completed_round_trips"], 0)
 
+    def test_uptrend_records_one_open_position_without_round_trip(self):
+        result = backtest_long_usd(self.data)
+        self.assertEqual(result["transaction_count"], 1)
+        self.assertEqual(result["completed_round_trips"], 0)
+        self.assertEqual(result["trades"][0]["side"], "BUY")
+
+    def test_rejects_infinite_prices(self):
+        broken = self.data.copy()
+        broken.iloc[220, broken.columns.get_loc("close")] = float("inf")
+        with self.assertRaises(ValueError):
+            backtest_long_usd(broken)
+
     def test_rejects_non_finite_costs(self):
         with self.assertRaises(ValueError):
             backtest_long_usd(self.data, buy_fee_pct=float("nan"))
