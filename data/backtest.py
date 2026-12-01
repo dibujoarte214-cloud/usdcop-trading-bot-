@@ -63,8 +63,12 @@ def backtest_long_usd(
     frame["open"] = pd.to_numeric(frame["open"], errors="coerce")
     frame["close"] = pd.to_numeric(frame["close"], errors="coerce")
     frame = frame.dropna().sort_index()
-    if len(frame) < 205 or (frame[["open", "close"]] <= 0).any().any():
-        raise ValueError("Histórico insuficiente o con precios no positivos.")
+    if len(frame) < 205:
+        raise ValueError("Histórico insuficiente: se requieren al menos 205 sesiones.")
+    if not frame[["open", "close"]].map(lambda column: column.map(math.isfinite)).all().all():
+        raise ValueError("El histórico contiene precios no finitos.")
+    if (frame[["open", "close"]] <= 0).any().any():
+        raise ValueError("El histórico contiene precios no positivos.")
     if frame.index.has_duplicates:
         raise ValueError("El histórico contiene fechas duplicadas.")
     frame["score"] = technical_score(frame["close"])
