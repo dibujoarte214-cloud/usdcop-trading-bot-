@@ -90,7 +90,7 @@ with tabs[3]:
     st.write("Introduce manualmente los precios que ves en Littio. La aplicación no accede a tu cuenta.")
     a,b=st.columns(2)
     with a:
-        cop=st.number_input("Pesos que invertirías (COP)",min_value=0.0,value=1000000.0,step=50000.0)
+        cop=st.number_input("Pesos que invertirías (COP)",min_value=0.0,value=100000.0,step=10000.0)
         buy=st.number_input("Precio al que Littio te vende USD (COP/USD)",min_value=0.0,value=0.0,step=1.0)
         fee_buy=st.number_input("Costo de compra (%)",min_value=0.0,value=0.0,step=0.1)
     with b:
