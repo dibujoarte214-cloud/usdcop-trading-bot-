@@ -79,7 +79,7 @@ def backtest_long_usd(
     frame.loc[frame["score"] <= exit_score, "decision"] = -1
     cash, usd, in_usd = float(initial_cop), 0.0, False
     trades = []
-    equity_values = []
+    equity_values = [float(initial_cop)]
     for i in range(1, len(frame)):
         decision = int(frame.iloc[i - 1]["decision"])
         price = float(frame.iloc[i]["open"])
@@ -98,7 +98,7 @@ def backtest_long_usd(
             trades.append({"date": frame.index[i], "side": "SELL", "price": price})
         close_price = float(frame.iloc[i]["close"])
         equity_values.append(cash + usd * close_price)
-    equity = pd.Series(equity_values, index=frame.index[1:], dtype=float)
+    equity = pd.Series(equity_values, index=frame.index, dtype=float)
     equity_peak = equity.cummax()
     drawdown = (equity / equity_peak - 1.0) * 100.0
     final_price = float(frame.iloc[-1]["close"])
@@ -113,6 +113,12 @@ def backtest_long_usd(
     if buy_hold_gross < sell_fixed_cop:
         raise ValueError("El cargo fijo de venta supera el producto de comprar y mantener.")
     buy_hold_value = buy_hold_gross - sell_fixed_cop
+    buy_hold_equity = pd.Series(
+        [float(initial_cop)] + [held_usd * float(price) for price in frame["close"].iloc[1:]],
+        index=frame.index,
+        dtype=float,
+    )
+    buy_hold_drawdown = (buy_hold_equity / buy_hold_equity.cummax() - 1.0) * 100.0
     pct = lambda value: (value / initial_cop - 1) * 100
     return {
         "initial_cop": initial_cop,
@@ -123,7 +129,7 @@ def backtest_long_usd(
         "equity_curve": equity,
         "buy_hold_final_cop": buy_hold_value,
         "buy_hold_return_pct": pct(buy_hold_value),
-        "buy_hold_max_drawdown_pct": float(((held_usd * frame["close"].iloc[1:] / (held_usd * frame["close"].iloc[1:]).cummax()) - 1.0).min() * 100.0),
+        "buy_hold_max_drawdown_pct": float(buy_hold_drawdown.min()),
         "no_trade_final_cop": initial_cop,
         "no_trade_return_pct": 0.0,
         "transaction_count": len(trades),
