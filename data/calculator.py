@@ -1,0 +1,61 @@
+"""Cálculos transparentes para simulaciones spot COP/USD.
+
+Las tasas porcentuales se aplican sobre el monto convertido en cada tramo.
+Los cargos fijos se introducen en COP. No se asume ninguna tarifa de Littio.
+"""
+from __future__ import annotations
+
+
+def calculate_spot_round_trip(
+    cop_invested: float,
+    buy_cop_per_usd: float,
+    sell_cop_per_usd: float,
+    buy_fee_pct: float = 0.0,
+    sell_fee_pct: float = 0.0,
+    buy_fixed_cop: float = 0.0,
+    sell_fixed_cop: float = 0.0,
+) -> dict[str, float]:
+    """Return estimated USD received, COP proceeds, net P/L and break-even.
+
+    Buy fixed fee is deducted from COP before conversion. Buy percentage fee
+    reduces acquired USD. Sell percentage fee reduces COP proceeds. Sell fixed
+    fee is deducted from final COP proceeds. Quotes are user-entered executable
+    buy/sell quotes, so their difference already contains the displayed spread.
+    """
+    values = {
+        "COP invertidos": cop_invested,
+        "precio de compra": buy_cop_per_usd,
+        "precio de venta": sell_cop_per_usd,
+        "comisión de compra (%)": buy_fee_pct,
+        "comisión de venta (%)": sell_fee_pct,
+        "cargo fijo de compra": buy_fixed_cop,
+        "cargo fijo de venta": sell_fixed_cop,
+    }
+    for label, value in values.items():
+        if value < 0:
+            raise ValueError(f"El valor de {label} no puede ser negativo.")
+    if cop_invested <= 0 or buy_cop_per_usd <= 0:
+        raise ValueError("El capital y el precio de compra deben ser mayores que cero.")
+    if sell_cop_per_usd <= 0:
+        raise ValueError("El precio de venta debe ser mayor que cero.")
+    if buy_fee_pct >= 100 or sell_fee_pct >= 100:
+        raise ValueError("Las comisiones porcentuales deben ser inferiores al 100%.")
+    if buy_fixed_cop >= cop_invested:
+        raise ValueError("El cargo fijo de compra debe ser inferior al capital.")
+
+    cop_for_conversion = cop_invested - buy_fixed_cop
+    usd_received = (cop_for_conversion / buy_cop_per_usd) * (1 - buy_fee_pct / 100)
+    gross_sale_cop = usd_received * sell_cop_per_usd
+    cop_proceeds = gross_sale_cop * (1 - sell_fee_pct / 100) - sell_fixed_cop
+    net_pnl = cop_proceeds - cop_invested
+    break_even = (cop_invested + sell_fixed_cop) / (
+        usd_received * (1 - sell_fee_pct / 100)
+    )
+    return {
+        "usd_received": usd_received,
+        "cop_proceeds": cop_proceeds,
+        "net_pnl": net_pnl,
+        "net_return_pct": net_pnl / cop_invested * 100,
+        "break_even_sell_price": break_even,
+        "gross_sale_cop": gross_sale_cop,
+    }
