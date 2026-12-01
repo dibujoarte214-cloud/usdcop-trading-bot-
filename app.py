@@ -31,7 +31,9 @@ def indicators(d):
     x=d.copy(); c=x["close"]
     x["ema20"]=c.ewm(span=20).mean(); x["ema50"]=c.ewm(span=50).mean(); x["ema200"]=c.ewm(span=200).mean()
     delta=c.diff(); gain=delta.clip(lower=0).ewm(alpha=1/14).mean(); loss=(-delta.clip(upper=0)).ewm(alpha=1/14).mean()
-    x["rsi"]=100-100/(1+gain/loss.replace(0,np.nan))
+    rs=gain/loss.replace(0,np.nan)
+    x["rsi"]=100-100/(1+rs)
+    x["rsi"]=x["rsi"].where(loss != 0, np.where(gain != 0, 100.0, 50.0))
     x["macd"]=c.ewm(span=12).mean()-c.ewm(span=26).mean()
     x["macd_signal"]=x["macd"].ewm(span=9).mean()
     return x.dropna()
