@@ -24,6 +24,16 @@ class BacktestTests(unittest.TestCase):
         score = technical_score(self.data["close"])
         self.assertEqual(len(score), len(self.data))
         self.assertTrue(score.dropna().isin([-5,-4,-3,-2,-1,0,1,2,3,4,5]).all())
+        self.assertTrue(np.isfinite(score).all())
+
+    def test_reports_transactions_and_completed_round_trips_separately(self):
+        result = backtest_long_usd(self.data, entry_score=6, exit_score=-6)
+        self.assertEqual(result["transaction_count"], 0)
+        self.assertEqual(result["completed_round_trips"], 0)
+
+    def test_rejects_non_finite_costs(self):
+        with self.assertRaises(ValueError):
+            backtest_long_usd(self.data, buy_fee_pct=float("nan"))
 
     def test_rejects_missing_open_column(self):
         with self.assertRaises(ValueError):
