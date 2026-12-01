@@ -62,6 +62,11 @@ elif quality_report.status == "WARNING":
 else:
     st.success("Controles básicos de calidad de datos superados.")
 
+# The quality report warns when timestamps are out of order. Sort explicitly
+# before calculating indicators so the calculations follow chronological order.
+if not raw.empty:
+    raw = raw.sort_index()
+
 with st.expander("Procedencia y antigüedad de los datos"):
     st.write(f"**Fuente:** {source_metadata['provider']}")
     st.write(f"**Instrumento:** {source_metadata['instrument']}")
@@ -91,9 +96,9 @@ else:
         st.warning("ANÁLISIS EXPLORATORIO: este sesgo se calcula con Yahoo Finance COP=X, una fuente secundaria/provisional. No debe usarse por sí solo para comprar o vender. Contrasta siempre con la TRM oficial y, sobre todo, con las cotizaciones reales de compra y venta de Littio.")
         st.caption("Puntuación heurística; no representa una probabilidad estadística de acierto ni demuestra una ventaja después de costos.")
     with tabs[1]:
-        lab,sc,last=signal(daily); st.metric("Sesgo semanal (velas diarias)",lab,f"{sc:+d}/5"); st.write(f"RSI: {last.rsi:.1f}")
+        lab,sc,last=signal(weekly); st.metric("Sesgo semanal (velas semanales)",lab,f"{sc:+d}/5"); st.write(f"RSI semanal: {last.rsi:.1f}")
     with tabs[2]:
-        lab,sc,last=signal(weekly); st.metric("Sesgo mensual (velas semanales)",lab,f"{sc:+d}/5"); st.write(f"RSI semanal: {last.rsi:.1f}")
+        lab,sc,last=signal(monthly); st.metric("Sesgo mensual (velas mensuales)",lab,f"{sc:+d}/5"); st.write(f"RSI mensual: {last.rsi:.1f}")
 with tabs[3]:
     st.subheader("TRM oficial — Banco de la República")
     st.caption("Serie oficial diaria de referencia. No es una cotización intradía ni el precio al que Littio te compra o vende dólares.")
