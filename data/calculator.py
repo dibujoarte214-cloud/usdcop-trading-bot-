@@ -5,6 +5,8 @@ Los cargos fijos se introducen en COP. No se asume ninguna tarifa de Littio.
 """
 from __future__ import annotations
 
+import math
+
 
 def calculate_spot_round_trip(
     cop_invested: float,
@@ -32,6 +34,12 @@ def calculate_spot_round_trip(
         "cargo fijo de venta": sell_fixed_cop,
     }
     for label, value in values.items():
+        try:
+            finite = math.isfinite(float(value))
+        except (TypeError, ValueError, OverflowError):
+            finite = False
+        if not finite:
+            raise ValueError(f"El valor de {label} debe ser un número finito.")
         if value < 0:
             raise ValueError(f"El valor de {label} no puede ser negativo.")
     if cop_invested <= 0 or buy_cop_per_usd <= 0:
