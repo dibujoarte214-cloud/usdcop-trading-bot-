@@ -79,7 +79,7 @@ def backtest_long_usd(
     frame.loc[frame["score"] <= exit_score, "decision"] = -1
     cash, usd, in_usd = float(initial_cop), 0.0, False
     trades = []
-    equity_values = [float(initial_cop)]
+    equity_values = []
     for i in range(1, len(frame)):
         decision = int(frame.iloc[i - 1]["decision"])
         price = float(frame.iloc[i]["open"])
