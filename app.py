@@ -3,7 +3,9 @@ import pandas as pd
 import numpy as np
 import yfinance as yf
 import plotly.graph_objects as go
+from datetime import date, timedelta
 
+from data.banrep import BanrepDataError, fetch_trm_history
 from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
 
@@ -18,6 +20,12 @@ def get_data():
     if isinstance(d.columns, pd.MultiIndex): d.columns = d.columns.get_level_values(0)
     d.columns = [str(c).lower() for c in d.columns]
     return d
+
+@st.cache_data(ttl=3600)
+def get_official_trm():
+    end = date.today()
+    start = end - timedelta(days=365 * 5)
+    return fetch_trm_history(start, end)
 
 def indicators(d):
     x=d.copy(); c=x["close"]
@@ -65,7 +73,7 @@ with st.expander("Procedencia y antigüedad de los datos"):
     st.write(f"**Fechas duplicadas:** {source_metadata['duplicate_timestamps']}")
     st.write(f"**Fechas ordenadas:** {'Sí' if source_metadata['sorted_timestamps'] else 'No'}")
 
-tabs=st.tabs(["Resumen","Semanal","Mensual","Calculadora Littio","Fundamentales"])
+tabs=st.tabs(["Resumen","Semanal","Mensual","TRM oficial BanRep","Calculadora Littio","Fundamentales"])
 
 if raw.empty:
     st.warning("No fue posible obtener el histórico USD/COP. Intenta actualizar más tarde.")
@@ -86,6 +94,28 @@ else:
     with tabs[2]:
         lab,sc,last=signal(weekly); st.metric("Sesgo mensual (velas semanales)",lab,f"{sc:+d}/5"); st.write(f"RSI semanal: {last.rsi:.1f}")
 with tabs[3]:
+    st.subheader("TRM oficial — Banco de la República")
+    st.caption("Serie oficial diaria de referencia. No es una cotización intradía ni el precio al que Littio te compra o vende dólares.")
+    try:
+        trm = get_official_trm()
+        latest_trm = trm.iloc[-1]["close"]
+        latest_date = trm.index[-1]
+        left, right = st.columns(2)
+        left.metric("Última TRM oficial", f"${latest_trm:,.2f} COP/USD")
+        right.metric("Fecha de la observación", latest_date.strftime("%d/%m/%Y"))
+        trm_chart = go.Figure()
+        trm_chart.add_trace(go.Scatter(x=trm.index, y=trm["close"], name="TRM oficial diaria", line={"width": 2}))
+        trm_chart.update_layout(xaxis_title="Fecha", yaxis_title="COP por USD", margin={"l": 10, "r": 10, "t": 20, "b": 10})
+        st.plotly_chart(trm_chart, use_container_width=True)
+        st.write("**Fuente:** Banco de la República (SDMX)")
+        st.write(f"**Observaciones recibidas:** {len(trm)}")
+        st.write(f"**Periodo:** {trm.index.min().strftime('%d/%m/%Y')} a {latest_date.strftime('%d/%m/%Y')}")
+        st.success("Consulta de la serie oficial completada.")
+    except (BanrepDataError, ValueError, OSError) as exc:
+        st.error(f"No fue posible cargar la TRM oficial en este momento: {exc}")
+        st.info("La consulta puede reintentarse con el botón «Actualizar datos». La serie de Yahoo se mantiene separada.")
+
+with tabs[4]:
     st.subheader("Compra y venta al contado en Littio")
     st.write("Introduce manualmente los precios que ves en Littio. La aplicación no accede a tu cuenta.")
     a,b=st.columns(2)
@@ -107,7 +137,7 @@ with tabs[3]:
             back=usd*target*(1-fee_sell/100); pnl=back-cop
             st.metric("Resultado al precio objetivo",f"${pnl:,.0f}",f"{pnl/cop*100:+.2f}%")
     st.warning("Verifica todos los cargos y el monto final de Littio. El resultado es una estimación, no una orden.")
-with tabs[4]:
+with tabs[5]:
     st.subheader("Variables fundamentales que añadiremos")
     st.markdown("- DXY y fortaleza global del dólar\n- Petróleo Brent\n- Tasas de la Fed y Banco de la República\n- Inflación, déficit fiscal y riesgo país\n- Calendario económico y noticias verificadas")
     st.info("La puntuación fundamental automática y el backtesting están pendientes. Esta versión no inventa noticias ni datos.")
