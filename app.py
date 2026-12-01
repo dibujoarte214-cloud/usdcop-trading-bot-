@@ -117,27 +117,44 @@ with tabs[3]:
         st.info("La consulta puede reintentarse con el botón «Actualizar datos». La serie de Yahoo se mantiene separada.")
 
 with tabs[4]:
+    from data.calculator import calculate_spot_round_trip
+
     st.subheader("Compra y venta al contado en Littio")
-    st.write("Introduce manualmente los precios que ves en Littio. La aplicación no accede a tu cuenta.")
-    a,b=st.columns(2)
+    st.write("Introduce los precios y cargos que ves en Littio. La aplicación no accede a tu cuenta ni presupone sus comisiones.")
+    st.caption("El precio de compra y el de venta ya incorporan el spread que te muestra Littio; no lo restes por segunda vez.")
+    a, b = st.columns(2)
     with a:
-        cop=st.number_input("Pesos que invertirías (COP)",min_value=0.0,value=100000.0,step=10000.0)
-        buy=st.number_input("Precio al que Littio te vende USD (COP/USD)",min_value=0.0,value=0.0,step=1.0)
-        fee_buy=st.number_input("Costo de compra (%)",min_value=0.0,value=0.0,step=0.1)
+        cop = st.number_input("Pesos que invertirías (COP)", min_value=0.0, value=100000.0, step=10000.0)
+        buy = st.number_input("Precio al que Littio te vende USD (COP/USD)", min_value=0.0, value=0.0, step=1.0)
+        fee_buy = st.number_input("Comisión porcentual de compra (%)", min_value=0.0, max_value=99.99, value=0.0, step=0.1)
+        fixed_buy = st.number_input("Cargo fijo de compra (COP)", min_value=0.0, value=0.0, step=100.0)
     with b:
-        sell=st.number_input("Precio al que Littio te compra USD (COP/USD)",min_value=0.0,value=0.0,step=1.0)
-        fee_sell=st.number_input("Costo de venta (%)",min_value=0.0,value=0.0,step=0.1)
-        target=st.number_input("Precio objetivo de venta (opcional)",min_value=0.0,value=0.0,step=1.0)
-    if cop>0 and buy>0:
-        usd=cop/buy*(1-fee_buy/100)
-        st.metric("USD estimados recibidos",f"USD {usd:,.2f}")
-        if sell>0:
-            back=usd*sell*(1-fee_sell/100); pnl=back-cop
-            q,r,t=st.columns(3); q.metric("COP al vender",f"${back:,.0f}"); r.metric("Ganancia/pérdida neta",f"${pnl:,.0f}",f"{pnl/cop*100:+.2f}%"); t.metric("Precio de equilibrio",f"${buy*(1+fee_sell/100)/(1-fee_buy/100):,.2f}")
-        if target>0:
-            back=usd*target*(1-fee_sell/100); pnl=back-cop
-            st.metric("Resultado al precio objetivo",f"${pnl:,.0f}",f"{pnl/cop*100:+.2f}%")
-    st.warning("Verifica todos los cargos y el monto final de Littio. El resultado es una estimación, no una orden.")
+        sell = st.number_input("Precio al que Littio te compra USD (COP/USD)", min_value=0.0, value=0.0, step=1.0)
+        fee_sell = st.number_input("Comisión porcentual de venta (%)", min_value=0.0, max_value=99.99, value=0.0, step=0.1)
+        fixed_sell = st.number_input("Cargo fijo de venta (COP)", min_value=0.0, value=0.0, step=100.0)
+        target = st.number_input("Precio objetivo de venta (opcional)", min_value=0.0, value=0.0, step=1.0)
+
+    if cop > 0 and buy > 0:
+        if fixed_buy >= cop:
+            st.error("El cargo fijo de compra debe ser menor que el capital.")
+        else:
+            usd_est = (cop - fixed_buy) / buy * (1 - fee_buy / 100)
+            st.metric("USD estimados recibidos", f"USD {usd_est:,.4f}")
+            if sell > 0:
+                result = calculate_spot_round_trip(
+                    cop, buy, sell, fee_buy, fee_sell, fixed_buy, fixed_sell
+                )
+                q, r, t = st.columns(3)
+                q.metric("COP netos al vender", f"${result['cop_proceeds']:,.0f}")
+                r.metric("Ganancia / pérdida neta", f"${result['net_pnl']:,.0f}", f"{result['net_return_pct']:+.2f}%")
+                t.metric("Precio de equilibrio", f"${result['break_even_sell_price']:,.2f}")
+            if target > 0:
+                target_result = calculate_spot_round_trip(
+                    cop, buy, target, fee_buy, fee_sell, fixed_buy, fixed_sell
+                )
+                st.metric("Resultado neto al precio objetivo", f"${target_result['net_pnl']:,.0f}", f"{target_result['net_return_pct']:+.2f}%")
+    st.info("Supuesto del simulador: el cargo fijo de compra se descuenta de los COP antes de convertir; la comisión porcentual de compra reduce los USD recibidos; la comisión porcentual y el cargo fijo de venta se descuentan de los COP al salir. Ajusta estos campos según el detalle real de Littio.")
+    st.warning("Estimación manual, no una orden ni una garantía de ejecución. Si Littio aplica un cargo de otra forma, usa el monto neto que realmente recibirías para contrastar el cálculo.")
 with tabs[5]:
     st.subheader("Variables fundamentales que añadiremos")
     st.markdown("- DXY y fortaleza global del dólar\n- Petróleo Brent\n- Tasas de la Fed y Banco de la República\n- Inflación, déficit fiscal y riesgo país\n- Calendario económico y noticias verificadas")
