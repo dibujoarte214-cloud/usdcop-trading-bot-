@@ -57,6 +57,8 @@ def backtest_long_usd(
         raise ValueError("Capital y costes deben ser números finitos.")
     if initial_cop <= 0 or min(buy_fee_pct, sell_fee_pct, buy_fixed_cop, sell_fixed_cop) < 0:
         raise ValueError("Capital y costes deben ser válidos y no negativos.")
+    if buy_fixed_cop >= initial_cop:
+        raise ValueError("El cargo fijo de compra debe ser inferior al capital.")
     if buy_fee_pct >= 100 or sell_fee_pct >= 100:
         raise ValueError("Las comisiones porcentuales deben ser inferiores al 100%.")
     frame = data[["open", "close"]].copy()
@@ -77,6 +79,7 @@ def backtest_long_usd(
     frame.loc[frame["score"] <= exit_score, "decision"] = -1
     cash, usd, in_usd = float(initial_cop), 0.0, False
     trades = []
+    equity_values = [float(initial_cop)]
     for i in range(1, len(frame)):
         decision = int(frame.iloc[i - 1]["decision"])
         price = float(frame.iloc[i]["open"])
@@ -93,6 +96,11 @@ def backtest_long_usd(
             cash = gross_proceeds - sell_fixed_cop
             usd, in_usd = 0.0, False
             trades.append({"date": frame.index[i], "side": "SELL", "price": price})
+        close_price = float(frame.iloc[i]["close"])
+        equity_values.append(cash + usd * close_price)
+    equity = pd.Series(equity_values, index=frame.index[1:], dtype=float)
+    equity_peak = equity.cummax()
+    drawdown = (equity / equity_peak - 1.0) * 100.0
     final_price = float(frame.iloc[-1]["close"])
     strategy_value = cash + usd * final_price
     final_gross_proceeds = usd * final_price * (1 - sell_fee_pct / 100)
@@ -111,8 +119,11 @@ def backtest_long_usd(
         "strategy_final_cop": strategy_liquidation,
         "strategy_mark_to_market_cop": strategy_value,
         "strategy_return_pct": pct(strategy_liquidation),
+        "strategy_max_drawdown_pct": float(drawdown.min()),
+        "equity_curve": equity,
         "buy_hold_final_cop": buy_hold_value,
         "buy_hold_return_pct": pct(buy_hold_value),
+        "buy_hold_max_drawdown_pct": float(((held_usd * frame["close"].iloc[1:] / (held_usd * frame["close"].iloc[1:]).cummax()) - 1.0).min() * 100.0),
         "no_trade_final_cop": initial_cop,
         "no_trade_return_pct": 0.0,
         "transaction_count": len(trades),
