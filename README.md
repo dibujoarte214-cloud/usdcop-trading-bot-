@@ -5,6 +5,7 @@ Panel experimental de análisis USD/COP, consulta de TRM oficial y simulación m
 ## Funcionalidad actual
 
 - **TRM oficial:** adaptador SDMX del Banco de la República. Es una tasa diaria de referencia, no una cotización intradía ni el precio ejecutable de una plataforma.
+- **Comparador de cotizaciones:** permite introducir manualmente los precios vigentes de compra y venta mostrados por Littio y medir prima de compra frente a TRM, descuento de venta frente a TRM y spread relativo al punto medio. No existe conexión automática con Littio; los datos son manuales y deben verificarse en el momento.
 - **Mercado de referencia:** histórico `COP=X` de Yahoo Finance como fuente secundaria/provisional para indicadores y backtesting; no equivale a precios ejecutables.
 - **Calidad y procedencia:** validaciones OHLC, antigüedad, duplicados y metadatos de origen.
 - **Técnicos:** EMA 20/50/200, RSI, MACD, ATR, Bollinger, volatilidad, soportes/resistencias y rupturas.
