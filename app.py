@@ -748,4 +748,4 @@ else:
     st.subheader("¿Comprar dólares ahora?")
     st.warning("NO OPERAR por ahora: todavía no existe una estimación prospectiva validada de retorno neto y riesgo de caída. El resultado de una compra y venta inmediata solo mide spread y comisiones; no predice rentabilidad futura.")
 
-st.caption("Prototipo v2 · Solo análisis y simulación. No ejecuta operaciones, no se conecta a Littio y no es asesoría financiera.")
+st.caption("Prototipo v3 · Solo análisis y simulación. No ejecuta operaciones, no se conecta a Littio y no es asesoría financiera.")
