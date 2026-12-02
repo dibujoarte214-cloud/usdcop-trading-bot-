@@ -31,10 +31,10 @@ class WalkForwardValidationTests(unittest.TestCase):
 
     def test_first_test_trade_cannot_precede_fold_start(self):
         result = walk_forward_validation(
-            self.data, n_splits=4, min_train_rows=205, entry_score=1, exit_score=-5
+            self.data, n_splits=4, min_train_rows=1000, entry_score=1, exit_score=-5
         )
         for fold in result["folds"]:
-            self.assertGreaterEqual(fold["train_rows"], 205)
+            self.assertGreaterEqual(fold["train_rows"], 1000)
             self.assertIn("strategy_return_pct", fold)
             self.assertIn("buy_hold_return_pct", fold)
 
