@@ -2,7 +2,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from data.backtest import backtest_long_usd, technical_score
+from data.backtest import backtest_long_usd, backtest_out_of_sample, technical_score
 
 
 class BacktestTests(unittest.TestCase):
@@ -61,6 +61,49 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["transaction_count"], 1)
         self.assertEqual(result["completed_round_trips"], 0)
         self.assertEqual(result["trades"][0]["side"], "BUY")
+
+
+    def test_trade_start_index_keeps_pre_test_period_flat(self):
+        start = 220
+        result = backtest_long_usd(
+            self.data, trade_start_index=start, entry_score=1, exit_score=-5
+        )
+        self.assertTrue((result["equity_curve"].iloc[:start] == 100000.0).all())
+        self.assertTrue((result["buy_hold_equity_curve"].iloc[:start] == 100000.0).all())
+        self.assertTrue(all(
+            trade["date"] >= self.data.index[start] for trade in result["trades"]
+        ))
+        self.assertEqual(result["start_date"], self.data.index[start].isoformat())
+
+    def test_out_of_sample_uses_only_chronological_holdout_for_trades(self):
+        result = backtest_out_of_sample(
+            self.data, test_fraction=0.20, entry_score=1, exit_score=-5
+        )
+        split = result["split_index"]
+        metrics = result["result"]
+        self.assertEqual(result["train_rows"], split)
+        self.assertEqual(result["test_rows"], len(self.data) - split)
+        self.assertEqual(result["train_end_date"], self.data.index[split - 1].isoformat())
+        self.assertEqual(result["test_start_date"], self.data.index[split].isoformat())
+        self.assertTrue((metrics["equity_curve"].iloc[:split] == 100000.0).all())
+        self.assertTrue(all(
+            trade["date"] >= self.data.index[split] for trade in metrics["trades"]
+        ))
+        self.assertEqual(metrics["trade_start_index"], split)
+
+    def test_out_of_sample_rejects_short_training_history(self):
+        with self.assertRaises(ValueError):
+            backtest_out_of_sample(self.data.iloc[:205], test_fraction=0.25)
+
+    def test_out_of_sample_rejects_invalid_fraction(self):
+        for fraction in (0.0, 0.75, float("nan")):
+            with self.subTest(fraction=fraction), self.assertRaises(ValueError):
+                backtest_out_of_sample(self.data, test_fraction=fraction)
+
+    def test_backtest_rejects_invalid_trade_start_index(self):
+        for value in (True, 0, len(self.data), 1.5):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                backtest_long_usd(self.data, trade_start_index=value)
 
     def test_rejects_non_finite_prices(self):
         for invalid in (float("nan"), float("inf"), float("-inf")):
