@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from data.macro_sources import fetch_rate_differential
+from data.macro_sources import fetch_rate_differential, fetch_inflation_differential
 
 
 def main() -> int:
@@ -18,6 +18,17 @@ def main() -> int:
     print("Fed target midpoint:", components["us_target_midpoint_pct"], "%", components["us_observed_at"])
     print("Rate differential:", observation["current"], "percentage points")
     print("Comparison date:", components["comparison_date"])
+
+    inflation, inflation_diagnostics = fetch_inflation_differential(as_of=date.today())
+    if inflation is None:
+        print("Macro inflation check failed:", inflation_diagnostics.get("reason", "unknown error"))
+        return 1
+    print("Comparable CPI period:", inflation_diagnostics["period"])
+    print("Colombia YoY CPI:", inflation_diagnostics["colombia_yoy_pct"], "%")
+    print("U.S. YoY CPI:", inflation_diagnostics["us_yoy_pct"], "%")
+    print("Inflation differential:", inflation_diagnostics["inflation_differential_pp"], "percentage points")
+    print("DANE workbook:", inflation_diagnostics["dane_workbook_url"])
+    print("BLS series:", inflation_diagnostics["bls_series_id"])
     return 0
 
 
