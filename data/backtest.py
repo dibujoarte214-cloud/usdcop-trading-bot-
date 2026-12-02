@@ -143,7 +143,11 @@ def backtest_long_usd(
             usd, in_usd = 0.0, False
             trades.append({"date": frame.index[i], "side": "SELL", "price": price, "execution_price": execution_price})
         close_price = float(frame.iloc[i]["close"])
-        equity_values.append(cash + usd * close_price)
+        if in_usd:
+            net_liquidation = usd * close_price * (1 - sell_slippage_pct / 100) * (1 - sell_fee_pct / 100) - sell_fixed_cop
+            equity_values.append(max(net_liquidation, 0.0))
+        else:
+            equity_values.append(cash)
 
     equity = pd.Series(equity_values, index=frame.index, dtype=float)
     final_price = float(frame.iloc[-1]["close"])
@@ -167,7 +171,16 @@ def backtest_long_usd(
     buy_hold_value = buy_hold_gross - sell_fixed_cop
     buy_hold_equity = pd.Series(
         [float(initial_cop)] * trade_start_index
-        + [held_usd * float(price) for price in frame["close"].iloc[trade_start_index:]],
+        + [
+            max(
+                held_usd * float(price)
+                * (1 - sell_slippage_pct / 100)
+                * (1 - sell_fee_pct / 100)
+                - sell_fixed_cop,
+                0.0,
+            )
+            for price in frame["close"].iloc[trade_start_index:]
+        ],
         index=frame.index,
         dtype=float,
     )
