@@ -101,7 +101,8 @@ def historical_signal_scenarios(
                 'signal_date': frame.index[signal_index].isoformat(),
                 'entry_date': frame.index[entry_index].isoformat(),
                 'exit_date': frame.index[exit_index].isoformat(),
-                'technical_score': int(score), 'signal_volatility_20d_pct': volatility,\n                'volatility_regime': regime, 'net_return_pct': net_return,
+                'technical_score': int(score), 'signal_volatility_20d_pct': volatility,
+                'volatility_regime': regime, 'net_return_pct': net_return,
             })
             last_exit_index = exit_index
         returns = [event['net_return_pct'] for event in events]
