@@ -10,6 +10,8 @@ from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
 from data.backtest import backtest_long_usd
 from data.technical import calculate_indicators
+from data.macro_sources import fetch_macro_observations
+from data.fundamental import score_fundamentals
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
 st.title("USD/COP Intelligence")
@@ -22,6 +24,10 @@ def get_data():
     if isinstance(d.columns, pd.MultiIndex): d.columns = d.columns.get_level_values(0)
     d.columns = [str(c).lower() for c in d.columns]
     return d
+
+@st.cache_data(ttl=1800)
+def get_macro_data():
+    return fetch_macro_observations(as_of=date.today())
 
 @st.cache_data(ttl=3600)
 def get_official_trm():
@@ -221,7 +227,27 @@ with tabs[5]:
         except (ValueError, KeyError, TypeError) as exc:
             st.error(f"No se pudo ejecutar el backtest: {exc}")
 with tabs[6]:
-    st.subheader("Variables fundamentales que añadiremos")
-    st.markdown("- DXY y fortaleza global del dólar\n- Petróleo Brent\n- Tasas de la Fed y Banco de la República\n- Inflación, déficit fiscal y riesgo país\n- Calendario económico y noticias verificadas")
-    st.info("La puntuación fundamental automática y el backtesting están pendientes. Esta versión no inventa noticias ni datos.")
+    st.subheader("Fundamentales macroeconómicos — primera conexión")
+    st.warning("Conectores iniciales de FRED: DTWEXBGS es un índice amplio ponderado del dólar y NO es el DXY de ICE. Brent es una serie spot de referencia. Estos datos no son cotizaciones ejecutables ni bastan para autorizar operaciones.")
+    try:
+        macro_observations, macro_diagnostics = get_macro_data()
+        for factor, label in [
+            ("dollar_index", "Dólar global — proxy DTWEXBGS, no DXY"),
+            ("brent", "Petróleo Brent — DCOILBRENTEU"),
+        ]:
+            info = macro_diagnostics[factor]
+            if info["status"] == "OK":
+                left, right = st.columns(2)
+                left.metric(label, f"{info['current']:,.3f}", f"{info['current'] - info['previous']:+,.3f}")
+                right.caption(f"Observación: {info['current_date']} · Anterior: {info['previous_date']} · Fuente: {info['source']}")
+            else:
+                st.error(f"{label}: dato no disponible. {info['reason']}")
+        fundamental = score_fundamentals(macro_observations, as_of=date.today(), min_factors=3)
+        st.metric("Estado del análisis fundamental", fundamental["status"])
+        st.write(f"Factores vigentes: {fundamental['valid_factors']} de {fundamental['required_factors']} requeridos")
+        st.info(fundamental["warning"])
+        st.caption("La puntuación no se activa todavía: hacen falta al menos tres factores vigentes. Diferencial de tasas Colombia–EE. UU., inflación relativa y riesgo país aún no están conectados.")
+    except (ValueError, KeyError, TypeError) as exc:
+        st.error(f"No se pudo construir el resumen macro: {exc}")
+    st.markdown("**Pendiente de integración:** tasas Colombia/Fed, inflación Colombia/EE. UU. y una fuente pública/licenciada de riesgo país. No se sustituirán con valores inventados.")
 st.caption("Prototipo v2 · Solo análisis y simulación. No ejecuta operaciones, no se conecta a Littio y no es asesoría financiera.")
