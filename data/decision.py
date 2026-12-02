@@ -166,22 +166,15 @@ def evaluate_exit_decision(
             "fundamental_score": fundamental_score,
         }
 
-    if technical_score <= -3 and fundamental_score <= -2:
-        return {
-            "decision": "VENDER_USD",
-            "reasons": [
-                "Los sesgos técnico y fundamental coinciden a la baja para USD/COP.",
-                "Se indicó que ya existe una posición en USD.",
-                "La cotización de venta fue confirmada por el usuario y su antigüedad está dentro del límite.",
-                "La señal es una alerta direccional; revisa el resultado neto después de costos antes de decidir.",
-            ],
-            "technical_score": technical_score,
-            "fundamental_score": fundamental_score,
-        }
-
+    # Una coincidencia de puntuaciones históricas no demuestra una ventaja
+    # prospectiva neta. No se habilita VENDER_USD hasta integrar y validar
+    # un pronóstico de salida fuera de muestra con costos ejecutables.
     return {
         "decision": "ESPERAR",
-        "reasons": ["Los filtros pasan, pero no existe confirmación bajista conjunta suficiente para recomendar vender USD."],
+        "reasons": [
+            "La señal bajista histórica no está validada como pronóstico prospectivo.",
+            "VENDER_USD permanece bloqueado hasta demostrar retorno neto esperado y riesgo de mantener la posición fuera de muestra, después de spread, comisiones y cargos.",
+        ],
         "technical_score": technical_score,
         "fundamental_score": fundamental_score,
     }
