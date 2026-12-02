@@ -17,6 +17,7 @@ Panel experimental de análisis USD/COP, consulta de TRM oficial y simulación m
 - **Puertas de decisión:** reglas conservadoras que solo permiten `COMPRAR_USD` si coinciden técnico y fundamentales, existe cotización ejecutable verificada y vigente, el retorno esperado ya descuenta costos y el riesgo estimado está dentro del límite. Si faltan datos o controles, devuelve `NO_OPERAR`; si los sesgos no coinciden, `ESPERAR`. Es un filtro, no un modelo predictivo.
 
 - **Precio objetivo después de costos:** la calculadora despeja el precio mínimo de venta necesario para alcanzar una rentabilidad neta objetivo, incluyendo comisiones porcentuales y cargos fijos de compra/venta. Es un cálculo algebraico sobre los supuestos ingresados, no una predicción ni una cotización disponible.
+- **Prechequeo de cotizaciones manuales:** muestra alertas informativas por antigüedad autodeclarada, spread relativo y volatilidad de referencia. No valida la hora ni la ejecutabilidad del precio, no equivale a una cotización verificada y nunca autoriza operar; la barrera fail-closed permanece separada.
 
 ## Instalación
 
