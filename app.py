@@ -6,6 +6,7 @@ import plotly.graph_objects as go
 from datetime import date, timedelta
 
 from data.banrep import BanrepDataError, fetch_trm_history
+from data.close_series import calculate_close_indicators, close_technical_score, validate_close_series
 from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
 from data.market_data import normalize_yfinance_history
@@ -164,6 +165,27 @@ with tabs[3]:
         st.write("**Fuente:** Banco de la República (SDMX)")
         st.write(f"**Observaciones recibidas:** {len(trm)}")
         st.write(f"**Periodo:** {trm.index.min().strftime('%d/%m/%Y')} a {latest_date.strftime('%d/%m/%Y')}")
+        trm_quality = validate_close_series(trm, min_rows=500)
+        if trm_quality.status == "REJECTED":
+            st.error("La serie TRM no supera los controles de calidad; no se calcularán indicadores.")
+            for issue in trm_quality.issues:
+                st.write(f"- {issue}")
+        else:
+            trm_indicators = calculate_close_indicators(trm)
+            trm_last = trm_indicators.iloc[-1]
+            trm_score = close_technical_score(trm_last)
+            st.subheader("Tendencia técnica sobre cierres oficiales (close-only)")
+            st.caption("Indicadores calculados exclusivamente con cierres diarios TRM. No se inventan apertura, máximo, mínimo, ATR ni rupturas intradía. Esta tendencia describe la referencia oficial, no una cotización ejecutable.")
+            tc1, tc2, tc3, tc4 = st.columns(4)
+            tc1.metric("EMA 20", f"$ {trm_last['ema20']:,.2f}")
+            tc2.metric("EMA 50", f"$ {trm_last['ema50']:,.2f}")
+            tc3.metric("EMA 200", f"$ {trm_last['ema200']:,.2f}")
+            tc4.metric("RSI 14", f"{trm_last['rsi14']:.1f}")
+            st.metric("Sesgo técnico TRM", "Alcista" if trm_score >= 3 else ("Bajista" if trm_score <= -3 else "Neutral"), f"{trm_score:+d}/5")
+            if trm_quality.status == "WARNING":
+                for warning in trm_quality.warnings:
+                    st.warning(warning)
+            st.caption("Puntuación descriptiva, no probabilidad ni recomendación de compra/venta. La TRM es una referencia diaria.")
         st.success("Consulta de la serie oficial completada.")
 
         st.divider()
