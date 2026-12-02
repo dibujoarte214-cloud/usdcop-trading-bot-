@@ -28,7 +28,7 @@ st.caption("Analista de mercado + calculadora de compra/venta al contado en Litt
 
 @st.cache_data(ttl=900)
 def get_data():
-    d = yf.download("COP=X", period="5y", interval="1d", auto_adjust=True, progress=False)
+    d = yf.download("COP=X", period="10y", interval="1d", auto_adjust=True, progress=False)
     if d.empty: return pd.DataFrame()
     if isinstance(d.columns, pd.MultiIndex): d.columns = d.columns.get_level_values(0)
     d.columns = [str(c).lower() for c in d.columns]
@@ -463,7 +463,7 @@ with tabs[5]:
                 oos = backtest_out_of_sample(
                     bt_data,
                     test_fraction=0.20,
-                    min_train_rows=205,
+                    min_train_rows=1000,
                     initial_cop=bt_capital,
                     buy_fee_pct=bt_buy_fee,
                     sell_fee_pct=bt_sell_fee,
@@ -513,7 +513,7 @@ with tabs[5]:
             st.subheader("Validación walk-forward — ventanas sucesivas")
             st.caption(
                 "Cada ventana usa únicamente su propio periodo de prueba; el historial anterior "
-                "precarga los indicadores. Los parámetros permanecen fijos y no se ajustan "
+                "estabiliza los indicadores, incluida la EMA 200. Los parámetros permanecen fijos y no se ajustan "
                 "con los resultados de prueba."
             )
             try:
