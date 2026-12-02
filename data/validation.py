@@ -11,14 +11,14 @@ import math
 
 import pandas as pd
 
-from data.backtest import backtest_long_usd
+from data.backtest import INDICATOR_WARMUP_SESSIONS, backtest_long_usd
 
 
 def walk_forward_validation(
     data: pd.DataFrame,
     *,
     n_splits: int = 5,
-    min_train_rows: int = 205,
+    min_train_rows: int = INDICATOR_WARMUP_SESSIONS,
     initial_cop: float = 100_000.0,
     buy_fee_pct: float = 0.0,
     sell_fee_pct: float = 0.0,
@@ -34,8 +34,13 @@ def walk_forward_validation(
         raise ValueError("Se requiere histórico no vacío con columnas open y close.")
     if isinstance(n_splits, bool) or not isinstance(n_splits, int) or n_splits < 2:
         raise ValueError("n_splits debe ser un entero de al menos 2.")
-    if isinstance(min_train_rows, bool) or not isinstance(min_train_rows, int) or min_train_rows < 205:
-        raise ValueError("min_train_rows debe ser un entero de al menos 205.")
+    if (
+        isinstance(min_train_rows, bool) or not isinstance(min_train_rows, int)
+        or min_train_rows < INDICATOR_WARMUP_SESSIONS
+    ):
+        raise ValueError(
+            f"min_train_rows debe ser un entero de al menos {INDICATOR_WARMUP_SESSIONS}."
+        )
 
     ordered = data.sort_index()
     available = len(ordered) - min_train_rows
