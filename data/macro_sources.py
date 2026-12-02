@@ -304,3 +304,275 @@ def fetch_rate_differential(
     except (requests.RequestException, MacroDataError, ValueError, TypeError) as exc:
         diagnostics["reason"] = str(exc)
         return None, diagnostics
+
+
+# DANE publishes a monthly Excel annex containing the linked national CPI index
+# series. The current page is used to discover the current workbook URL rather
+# than hard-coding a month-specific file path.
+DANE_IPC_HISTORY_URL = (
+    "https://www.dane.gov.co/index.php/estadisticas-por-tema/precios-y-costos/"
+    "indice-de-precios-al-consumidor-ipc/ipc-informacion-tecnica"
+)
+BLS_CPI_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0"
+BLS_CPI_SERIES = "CUUR0000SA0"
+
+
+class _DaneAnchorParser(__import__("html.parser", fromlist=["HTMLParser"]).HTMLParser):
+    """Collect anchor hrefs and visible/alt text without a third-party parser."""
+
+    def __init__(self):
+        super().__init__()
+        self.links = []
+        self._href = None
+        self._parts = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag.lower() == "a":
+            self._href = attrs.get("href")
+            self._parts = []
+        elif tag.lower() == "img" and self._href:
+            self._parts.append(attrs.get("alt", ""))
+
+    def handle_data(self, data):
+        if self._href:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "a" and self._href:
+            self.links.append((self._href, " ".join(self._parts)))
+            self._href = None
+            self._parts = []
+
+
+def find_dane_index_workbook_url(html: str) -> str:
+    """Find the official DANE linked-index workbook in the current IPC page."""
+    parser = _DaneAnchorParser()
+    parser.feed(html)
+    for href, label in parser.links:
+        normalized = " ".join(label.lower().split())
+        if "índices. series de empalme" in normalized or "indices. series de empalme" in normalized:
+            if href.startswith("/"):
+                return "https://www.dane.gov.co" + href
+            if href.startswith("http://") or href.startswith("https://"):
+                return href
+    raise MacroDataError("DANE: no se encontró el enlace oficial de índices de empalme.")
+
+
+def _month_number(value) -> Optional[int]:
+    import unicodedata
+
+    if value is None:
+        return None
+    name = unicodedata.normalize("NFKD", str(value).strip().lower())
+    name = "".join(char for char in name if not unicodedata.combining(char))
+    name = name.rstrip(".")
+    months = {
+        "enero": 1, "febrero": 2, "marzo": 3, "abril": 4,
+        "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+        "septiembre": 9, "setiembre": 9, "octubre": 10,
+        "noviembre": 11, "diciembre": 12,
+    }
+    return months.get(name)
+
+
+def parse_dane_linked_index_workbook(content: bytes, *, as_of: Optional[date] = None) -> pd.Series:
+    """Extract monthly national CPI linked-index values from DANE's XLSX annex."""
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    if not isinstance(content, (bytes, bytearray)) or not content:
+        raise MacroDataError("DANE: el archivo XLSX está vacío o no es binario.")
+    try:
+        workbook = load_workbook(BytesIO(content), read_only=True, data_only=True)
+    except Exception as exc:
+        raise MacroDataError("DANE: no se pudo abrir el anexo XLSX.") from exc
+
+    latest_year = (as_of or date.today()).year
+    observations = {}
+    try:
+        for sheet in workbook.worksheets:
+            rows = sheet.iter_rows(values_only=True)
+            materialized = list(rows)
+            for header_index, header in enumerate(materialized):
+                year_columns = {}
+                for column_index, value in enumerate(header):
+                    try:
+                        year = int(str(value).strip())
+                    except (TypeError, ValueError):
+                        continue
+                    if 2003 <= year <= latest_year:
+                        year_columns[column_index] = year
+                if len(year_columns) < 3:
+                    continue
+
+                for row in materialized[header_index + 1:]:
+                    month = None
+                    for cell in row[:3]:
+                        month = _month_number(cell)
+                        if month is not None:
+                            break
+                    if month is None:
+                        continue
+                    for column_index, year in year_columns.items():
+                        if column_index >= len(row):
+                            continue
+                        raw = row[column_index]
+                        if raw is None:
+                            continue
+                        if isinstance(raw, str):
+                            raw = raw.strip().replace(".", "").replace(",", ".")
+                        try:
+                            value = float(raw)
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                        if pd.notna(value) and value > 0 and year <= latest_year:
+                            period = pd.Period(year=year, month=month, freq="M")
+                            if period.end_time.date() <= (as_of or date.today()):
+                                observations[period] = value
+                if observations:
+                    break
+            if observations:
+                break
+    finally:
+        workbook.close()
+
+    if not observations:
+        raise MacroDataError("DANE: no se pudo localizar la tabla mensual de índices (mes/años).")
+    result = pd.Series(observations, dtype=float, name="DANE_CPI_INDEX").sort_index()
+    return result
+
+
+def parse_bls_cpi_json(payload: dict) -> pd.Series:
+    """Parse the BLS public API CPI-U all-items, not-seasonally-adjusted index."""
+    if not isinstance(payload, dict) or payload.get("status") != "REQUEST_SUCCEEDED":
+        raise MacroDataError("BLS: la API no devolvió REQUEST_SUCCEEDED.")
+    try:
+        series_list = payload["Results"]["series"]
+        series = next(item for item in series_list if item.get("seriesID") == BLS_CPI_SERIES)
+        rows = series["data"]
+    except (KeyError, StopIteration, TypeError) as exc:
+        raise MacroDataError("BLS: falta la serie CPI-U CUUR0000SA0.") from exc
+
+    values = {}
+    for item in rows:
+        period_code = str(item.get("period", ""))
+        if not (len(period_code) == 3 and period_code.startswith("M") and period_code[1:].isdigit()):
+            continue
+        month = int(period_code[1:])
+        if not 1 <= month <= 12:
+            continue
+        try:
+            year = int(item["year"])
+            value = float(item["value"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        if year < 1900 or not pd.notna(value) or value <= 0 or abs(value) == float("inf"):
+            continue
+        values[pd.Period(year=year, month=month, freq="M")] = value
+
+    if not values:
+        raise MacroDataError("BLS: no hay observaciones mensuales válidas de CPI-U.")
+    return pd.Series(values, dtype=float, name=BLS_CPI_SERIES).sort_index()
+
+
+def fetch_inflation_differential(
+    *,
+    as_of: Optional[date] = None,
+    lookback_years: int = 3,
+    session: Optional[requests.Session] = None,
+    timeout: int = 20,
+) -> tuple[Optional[dict], dict]:
+    """Fetch DANE and BLS CPI indices and compare YoY inflation in common months.
+
+    The current factor is Colombia YoY CPI inflation minus U.S. YoY CPI
+    inflation. The previous value is the same differential one month earlier.
+    The DANE linked-index workbook is discovered from DANE's current IPC page;
+    U.S. CPI-U is retrieved from the BLS public API.
+    """
+    if isinstance(lookback_years, bool) or not isinstance(lookback_years, int) or lookback_years < 2:
+        raise ValueError("lookback_years debe ser un entero de al menos 2.")
+    if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout <= 0:
+        raise ValueError("timeout debe ser un entero positivo.")
+
+    today = as_of or date.today()
+    client = session or requests.Session()
+    diagnostic = {
+        "status": "ERROR",
+        "source": "DANE IPC total nacional / BLS CPI-U all items NSA",
+    }
+    try:
+        page_response = client.get(DANE_IPC_HISTORY_URL, timeout=timeout)
+        page_response.raise_for_status()
+        workbook_url = find_dane_index_workbook_url(page_response.text)
+
+        xlsx_response = client.get(workbook_url, timeout=timeout)
+        xlsx_response.raise_for_status()
+        colombia_index = parse_dane_linked_index_workbook(xlsx_response.content, as_of=today)
+
+        start_year = today.year - lookback_years
+        bls_response = client.get(
+            BLS_CPI_URL,
+            params={"startyear": str(start_year), "endyear": str(today.year)},
+            timeout=timeout,
+        )
+        bls_response.raise_for_status()
+        us_index = parse_bls_cpi_json(bls_response.json())
+
+        colombia_yoy = colombia_index / colombia_index.shift(12) - 1.0
+        us_yoy = us_index / us_index.shift(12) - 1.0
+        common = sorted(set(colombia_yoy.dropna().index) & set(us_yoy.dropna().index))
+        if not common:
+            raise MacroDataError("No hay meses comunes para comparar la inflación interanual.")
+        current_period = common[-1]
+        previous_period = current_period - 1
+        if previous_period not in common:
+            raise MacroDataError("Falta el mes inmediatamente anterior para medir el cambio del diferencial.")
+
+        col_current = float(colombia_yoy.loc[current_period] * 100.0)
+        us_current = float(us_yoy.loc[current_period] * 100.0)
+        col_previous = float(colombia_yoy.loc[previous_period] * 100.0)
+        us_previous = float(us_yoy.loc[previous_period] * 100.0)
+        current_diff = col_current - us_current
+        previous_diff = col_previous - us_previous
+        observed_at = current_period.end_time.date()
+        age_days = (today - observed_at).days
+        if age_days < 0 or age_days > 60:
+            raise MacroDataError(
+                f"IPC comparable desactualizado: último mes común {current_period}, antigüedad {age_days} días."
+            )
+
+        observation = {
+            "current": current_diff,
+            "previous": previous_diff,
+            "observed_at": observed_at.isoformat(),
+            "source": "DANE IPC total nacional (índice empalmado) menos BLS CPI-U NSA (inflación interanual)",
+            "max_age_days": 60,
+            "components": {
+                "period": str(current_period),
+                "colombia_yoy_pct": col_current,
+                "us_yoy_pct": us_current,
+                "previous_period": str(previous_period),
+                "previous_colombia_yoy_pct": col_previous,
+                "previous_us_yoy_pct": us_previous,
+                "dane_workbook_url": workbook_url,
+                "bls_series_id": BLS_CPI_SERIES,
+            },
+        }
+        diagnostic = {
+            "status": "OK",
+            "period": str(current_period),
+            "observed_at": observed_at.isoformat(),
+            "colombia_yoy_pct": col_current,
+            "us_yoy_pct": us_current,
+            "inflation_differential_pp": current_diff,
+            "change_vs_previous_month_pp": current_diff - previous_diff,
+            "previous_period": str(previous_period),
+            "source": observation["source"],
+            "dane_workbook_url": workbook_url,
+            "bls_series_id": BLS_CPI_SERIES,
+        }
+        return observation, diagnostic
+    except (requests.RequestException, MacroDataError, ValueError, TypeError, KeyError) as exc:
+        diagnostic["reason"] = str(exc)
+        return None, diagnostic
