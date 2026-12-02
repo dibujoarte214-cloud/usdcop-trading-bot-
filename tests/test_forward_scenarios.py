@@ -8,7 +8,7 @@ from data.forward_scenarios import historical_signal_scenarios
 
 class HistoricalSignalScenarioTests(unittest.TestCase):
     def setUp(self):
-        dates = pd.date_range("2021-01-01", periods=1200, freq="B", tz="UTC")
+        dates = pd.date_range("2021-01-01", periods=1600, freq="B", tz="UTC")
         t = np.arange(len(dates), dtype=float)
         close = 4000 + 0.35 * t + 55 * np.sin(t / 13.0) + 18 * np.sin(t / 3.7)
         self.data = pd.DataFrame(
@@ -53,12 +53,12 @@ class HistoricalSignalScenarioTests(unittest.TestCase):
         events = result["scenarios"][0]["events"]
         self.assertTrue(events)
         self.assertTrue(all(
-            event["signal_date"] >= self.data.index[204].isoformat()
+            event["signal_date"] >= self.data.index[999].isoformat()
             for event in events
         ))
 
     def test_requires_full_warmup_and_forward_horizon(self):
-        short = self.data.iloc[:209]
+        short = self.data.iloc[:1004]
         with self.assertRaises(ValueError):
             historical_signal_scenarios(short, horizons=(5,))
 
