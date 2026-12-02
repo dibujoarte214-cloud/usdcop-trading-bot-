@@ -59,6 +59,13 @@ class BanrepAdapterTests(unittest.TestCase):
         with self.assertRaises(BanrepDataError):
             fetch_trm_history(date(2026, 12, 1), date(2026, 12, 1), session=session)
 
+    def test_rejects_duplicate_dates_instead_of_silently_deduplicating(self):
+        session = self.make_session(
+            "Fecha,Valor\\n2026-12-01,3495.77\\n2026-12-01,3496.00\\n"
+        )
+        with self.assertRaises(BanrepDataError):
+            fetch_trm_history(date(2026, 12, 1), date(2026, 12, 1), session=session)
+
     def test_rejects_empty_or_invalid_series(self):
         session = self.make_session("Fecha,Valor\n2026-12-01,0\n")
         with self.assertRaises(BanrepDataError):
