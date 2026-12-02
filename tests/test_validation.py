@@ -23,6 +23,8 @@ class WalkForwardValidationTests(unittest.TestCase):
         for index, fold in enumerate(folds):
             self.assertGreaterEqual(fold["train_rows"], 205)
             self.assertGreaterEqual(fold["test_rows"], 2)
+            self.assertTrue(np.isfinite(fold["test_volatility_annualized_pct"]))
+            self.assertGreaterEqual(fold["test_volatility_annualized_pct"], 0.0)
             self.assertLess(fold["train_end_date"], fold["test_start_date"])
             if index:
                 self.assertGreater(fold["test_start_date"], folds[index - 1]["test_end_date"])
