@@ -67,3 +67,51 @@ def calculate_spot_round_trip(
         "break_even_sell_price": break_even,
         "gross_sale_cop": gross_sale_cop,
     }
+
+
+def required_sell_price_for_target_return(
+    cop_invested: float,
+    buy_cop_per_usd: float,
+    target_return_pct: float,
+    buy_fee_pct: float = 0.0,
+    sell_fee_pct: float = 0.0,
+    buy_fixed_cop: float = 0.0,
+    sell_fixed_cop: float = 0.0,
+) -> float:
+    """Return the sell quote needed to reach a target net return after all fees."""
+    values = {
+        "COP invertidos": cop_invested,
+        "precio de compra": buy_cop_per_usd,
+        "rentabilidad objetivo (%)": target_return_pct,
+        "comisión de compra (%)": buy_fee_pct,
+        "comisión de venta (%)": sell_fee_pct,
+        "cargo fijo de compra": buy_fixed_cop,
+        "cargo fijo de venta": sell_fixed_cop,
+    }
+    for label, value in values.items():
+        try:
+            finite = math.isfinite(float(value))
+        except (TypeError, ValueError, OverflowError):
+            finite = False
+        if not finite:
+            raise ValueError(f"El valor de {label} debe ser un número finito.")
+        if value < 0 and label != "rentabilidad objetivo (%)":
+            raise ValueError(f"El valor de {label} no puede ser negativo.")
+    if cop_invested <= 0 or buy_cop_per_usd <= 0:
+        raise ValueError("El capital y el precio de compra deben ser mayores que cero.")
+    if target_return_pct <= -100:
+        raise ValueError("La rentabilidad objetivo debe ser superior a -100%.")
+    if buy_fee_pct >= 100 or sell_fee_pct >= 100:
+        raise ValueError("Las comisiones porcentuales deben ser inferiores al 100%.")
+    if buy_fixed_cop >= cop_invested:
+        raise ValueError("El cargo fijo de compra debe ser inferior al capital.")
+
+    usd_received = (
+        (cop_invested - buy_fixed_cop) / buy_cop_per_usd
+        * (1 - buy_fee_pct / 100)
+    )
+    net_sale_factor = usd_received * (1 - sell_fee_pct / 100)
+    if net_sale_factor <= 0:
+        raise ValueError("Los costos dejan un monto convertible no válido.")
+    target_cop_proceeds = cop_invested * (1 + target_return_pct / 100)
+    return (target_cop_proceeds + sell_fixed_cop) / net_sale_factor
