@@ -9,6 +9,7 @@ from itertools import product
 
 import pandas as pd
 
+from data.backtest import INDICATOR_WARMUP_SESSIONS
 from data.validation import walk_forward_validation
 
 
@@ -19,7 +20,7 @@ def sensitivity_analysis(
     slippage_scenarios: tuple[float, ...] = (0.0, 0.1, 0.25),
     threshold_pairs: tuple[tuple[int, int], ...] = ((2, -2), (3, -3), (4, -4)),
     n_splits: int = 5,
-    min_train_rows: int = 205,
+    min_train_rows: int = INDICATOR_WARMUP_SESSIONS,
     initial_cop: float = 100_000.0,
     buy_fixed_cop: float = 0.0,
     sell_fixed_cop: float = 0.0,
