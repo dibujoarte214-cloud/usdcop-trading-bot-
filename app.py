@@ -14,6 +14,7 @@ from data.sensitivity import sensitivity_analysis
 from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
+from data.risk_gate import evaluate_trade_permission
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
 st.title("USD/COP Intelligence")
@@ -121,6 +122,24 @@ else:
         s3.metric("Estado de ruptura", breakout)
         st.warning("ANÁLISIS EXPLORATORIO: este sesgo se calcula con Yahoo Finance COP=X, una fuente secundaria/provisional. No debe usarse por sí solo para comprar o vender. Contrasta siempre con la TRM oficial y, sobre todo, con las cotizaciones reales de compra y venta de Littio.")
         st.caption("Puntuación heurística; no representa una probabilidad estadística de acierto ni demuestra una ventaja después de costos.")
+
+        st.divider()
+        st.subheader("Control preventivo de riesgo — autorización informativa")
+        risk_decision = evaluate_trade_permission(
+            data_status=quality_report.status,
+            volatility_pct=float(last.volatility20_pct) if pd.notna(last.volatility20_pct) else None,
+            has_executable_quote=False,
+            manual_confirmation=False,
+        )
+        st.error("NO OPERAR — faltan cotización ejecutable verificada y confirmación manual.")
+        st.write("**Motivos del bloqueo:**")
+        for reason in risk_decision["reasons"]:
+            st.write(f"- {reason}")
+        st.caption(risk_decision["warning"])
+        st.caption(
+            "El control usa el estado de calidad del histórico y la volatilidad calculada. "
+            "COP=X es una referencia secundaria; no se interpreta como precio disponible en Littio."
+        )
     with tabs[1]:
         lab,sc,last=signal(weekly); st.metric("Sesgo semanal (velas semanales)",lab,f"{sc:+d}/5"); st.write(f"RSI semanal: {last.rsi:.1f}")
     with tabs[2]:
