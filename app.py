@@ -10,7 +10,7 @@ from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
 from data.backtest import backtest_long_usd
 from data.technical import calculate_indicators
-from data.macro_sources import fetch_macro_observations, fetch_rate_differential
+from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
@@ -32,6 +32,10 @@ def get_macro_data():
 @st.cache_data(ttl=3600)
 def get_rate_differential_data():
     return fetch_rate_differential(as_of=date.today())
+
+@st.cache_data(ttl=21600)
+def get_inflation_differential_data():
+    return fetch_inflation_differential(as_of=date.today())
 
 @st.cache_data(ttl=3600)
 def get_official_trm():
@@ -270,12 +274,39 @@ with tabs[6]:
                 "Diferencial de tasas no disponible: "
                 + rate_diagnostic.get("reason", "fuente no disponible")
             )
+        inflation_observation, inflation_diagnostic = get_inflation_differential_data()
+        if inflation_observation is not None:
+            macro_observations["inflation_differential_colombia_us"] = inflation_observation
+            left, middle, right = st.columns(3)
+            left.metric(
+                "Inflación interanual Colombia",
+                f"{inflation_diagnostic['colombia_yoy_pct']:.2f}%",
+            )
+            middle.metric(
+                "Inflación interanual EE. UU.",
+                f"{inflation_diagnostic['us_yoy_pct']:.2f}%",
+            )
+            right.metric(
+                "Diferencial de inflación",
+                f"{inflation_diagnostic['inflation_differential_pp']:+.2f} pp",
+                f"{inflation_diagnostic['change_vs_previous_month_pp']:+.2f} pp vs. mes anterior",
+            )
+            st.caption(
+                f"Periodo comparable: {inflation_diagnostic['period']} · "
+                f"Observación: {inflation_diagnostic['observed_at']} · "
+                "IPC total nacional DANE menos CPI-U no ajustado estacionalmente BLS."
+            )
+        else:
+            st.warning(
+                "Diferencial de inflación no disponible: "
+                + inflation_diagnostic.get("reason", "fuente no disponible")
+            )
         fundamental = score_fundamentals(macro_observations, as_of=date.today(), min_factors=3)
         st.metric("Estado del análisis fundamental", fundamental["status"])
         st.write(f"Factores vigentes: {fundamental['valid_factors']} de {fundamental['required_factors']} requeridos")
         st.info(fundamental["warning"])
-        st.caption("La puntuación aún necesita al menos tres factores vigentes. Inflación relativa y riesgo país todavía no están conectados.")
+        st.caption("La puntuación requiere al menos tres factores vigentes. El riesgo país todavía no está conectado.")
     except (ValueError, KeyError, TypeError) as exc:
         st.error(f"No se pudo construir el resumen macro: {exc}")
-    st.markdown("**Pendiente de integración:** tasas Colombia/Fed, inflación Colombia/EE. UU. y una fuente pública/licenciada de riesgo país. No se sustituirán con valores inventados.")
+    st.markdown("**Pendiente de integración:** una fuente pública/licenciada y metodológicamente consistente de riesgo país. No se sustituirá con valores inventados.")
 st.caption("Prototipo v2 · Solo análisis y simulación. No ejecuta operaciones, no se conecta a Littio y no es asesoría financiera.")
