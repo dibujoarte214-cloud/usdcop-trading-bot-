@@ -65,6 +65,22 @@ def main() -> int:
     print(f"Estado de calidad: {report.status}")
     for issue in report.issues:
         print(f"ERROR: {issue}")
+
+    # Show the exact offending OHLC rows without dropping or repairing them.
+    ohlc_columns = ["open", "high", "low", "close"]
+    if set(ohlc_columns).issubset(history.columns):
+        values = history[ohlc_columns].apply(pd.to_numeric, errors="coerce")
+        invalid_ohlc = (
+            (values["high"] < values[["open", "low", "close"]].max(axis=1))
+            | (values["low"] > values[["open", "high", "close"]].min(axis=1))
+            | (values <= 0).any(axis=1)
+            | values.isna().any(axis=1)
+        )
+        bad_rows = values.loc[invalid_ohlc]
+        print(f"Filas OHLC incoherentes: {len(bad_rows)}")
+        if not bad_rows.empty:
+            print("Muestra de filas OHLC incoherentes (máximo 10):")
+            print(bad_rows.head(10).to_string())
     for warning in report.warnings:
         print(f"ADVERTENCIA: {warning}")
 
