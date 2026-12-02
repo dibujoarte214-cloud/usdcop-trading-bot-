@@ -112,11 +112,10 @@ def evaluate_exit_decision(
     has_usd_position: bool,
     max_quote_age_hours: float = 1.0,
 ) -> dict:
-    """Return VENDER_USD only for an existing USD position and aligned bearish signals.
+    """Return ESPERAR/NO_OPERAR until an exit forecast is validated out of sample.
 
-    This is a directional exit alert, not a price forecast. It deliberately
-    does not infer a user's holdings or execute a sale. Missing/stale data or
-    an unconfirmed quote fail closed.
+    Historical directional scores alone cannot authorize a sell recommendation.
+    The function never infers holdings or executes a sale.
     """
     if isinstance(technical_score, bool) or not isinstance(technical_score, int) or not -5 <= technical_score <= 5:
         raise ValueError("technical_score debe ser un entero entre -5 y 5.")
