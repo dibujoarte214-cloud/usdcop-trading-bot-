@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from data.banrep import BanrepDataError, fetch_trm_history
 from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
+from data.market_data import normalize_yfinance_history
 from data.backtest import backtest_long_usd, backtest_out_of_sample
 from data.forward_scenarios import historical_signal_scenarios
 from data.validation import walk_forward_validation
@@ -28,11 +29,11 @@ st.caption("Analista de mercado + calculadora de compra/venta al contado en Litt
 
 @st.cache_data(ttl=900)
 def get_data():
-    d = yf.download("COP=X", period="10y", interval="1d", auto_adjust=True, progress=False)
-    if d.empty: return pd.DataFrame()
-    if isinstance(d.columns, pd.MultiIndex): d.columns = d.columns.get_level_values(0)
-    d.columns = [str(c).lower() for c in d.columns]
-    return d
+    downloaded = yf.download(
+        "COP=X", period="10y", interval="1d", auto_adjust=True,
+        progress=False, group_by="column", threads=False,
+    )
+    return normalize_yfinance_history(downloaded)
 
 @st.cache_data(ttl=1800)
 def get_macro_data():
@@ -66,7 +67,11 @@ def signal(x):
 
 st.sidebar.warning("Yahoo Finance COP=X es una referencia secundaria y provisional. No es una cotización ejecutable de Littio ni una fuente suficiente para autorizar operaciones.")
 if st.sidebar.button("Actualizar datos"): st.cache_data.clear(); st.rerun()
-raw=get_data()
+try:
+    raw=get_data()
+except Exception as exc:
+    st.error(f\"No se pudo descargar o normalizar el histórico Yahoo Finance COP=X: {exc}\")
+    raw = pd.DataFrame()
 source_metadata = build_market_data_metadata(raw)
 quality_report = validate_market_data(raw, min_rows=1000)
 if quality_report.status == "REJECTED":
