@@ -1,6 +1,6 @@
 import unittest
 
-from data.decision import evaluate_decision
+from data.decision import evaluate_decision, evaluate_exit_decision
 
 
 class DecisionGateTests(unittest.TestCase):
@@ -47,6 +47,46 @@ class DecisionGateTests(unittest.TestCase):
             self.evaluate(expected_net_return_pct=float("nan"))
         with self.assertRaises(ValueError):
             self.evaluate(estimated_drawdown_pct=float("inf"))
+
+
+class ExitDecisionTests(unittest.TestCase):
+    def evaluate(self, **overrides):
+        args = {
+            "technical_score": -4,
+            "fundamental_result": {"status": "OK", "score": -3},
+            "data_status": "OK",
+            "executable_quote_verified": True,
+            "quote_age_hours": 0.2,
+            "has_usd_position": True,
+        }
+        args.update(overrides)
+        return evaluate_exit_decision(**args)
+
+    def test_bearish_alignment_and_existing_usd_position_recommend_sell(self):
+        self.assertEqual(self.evaluate()["decision"], "VENDER_USD")
+
+    def test_no_usd_position_never_recommends_sell(self):
+        self.assertEqual(self.evaluate(has_usd_position=False)["decision"], "ESPERAR")
+
+    def test_mixed_signals_wait(self):
+        self.assertEqual(self.evaluate(technical_score=-1)["decision"], "ESPERAR")
+        self.assertEqual(self.evaluate(fundamental_result={"status": "OK", "score": 1})["decision"], "ESPERAR")
+
+    def test_missing_or_stale_quote_blocks_exit_advice(self):
+        self.assertEqual(self.evaluate(executable_quote_verified=False)["decision"], "NO_OPERAR")
+        self.assertEqual(self.evaluate(quote_age_hours=2)["decision"], "NO_OPERAR")
+
+    def test_insufficient_fundamentals_blocks_exit_advice(self):
+        self.assertEqual(
+            self.evaluate(fundamental_result={"status": "INSUFFICIENT_DATA"})["decision"],
+            "NO_OPERAR",
+        )
+
+    def test_rejects_invalid_position_flag_and_non_finite_quote_age(self):
+        with self.assertRaises(ValueError):
+            self.evaluate(has_usd_position=1)
+        with self.assertRaises(ValueError):
+            self.evaluate(quote_age_hours=float("nan"))
 
 
 if __name__ == "__main__":
