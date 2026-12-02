@@ -70,7 +70,7 @@ if st.sidebar.button("Actualizar datos"): st.cache_data.clear(); st.rerun()
 try:
     raw=get_data()
 except Exception as exc:
-    st.error(f\"No se pudo descargar o normalizar el histórico Yahoo Finance COP=X: {exc}\")
+    st.error(f"No se pudo descargar o normalizar el histórico Yahoo Finance COP=X: {exc}")
     raw = pd.DataFrame()
 source_metadata = build_market_data_metadata(raw)
 quality_report = validate_market_data(raw, min_rows=1000)
