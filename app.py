@@ -729,14 +729,14 @@ st.divider()
 st.header("Recomendación consultiva USD/COP")
 st.caption("El sistema solo analiza. No accede a Littio ni realiza compras o ventas.")
 if raw.empty:
-    st.error("NO OPERAR: no hay histórico técnico utilizable.")
+    st.warning("ESPERAR: no hay histórico técnico utilizable para emitir una recomendación.")
 elif "fundamental" not in locals() or fundamental.get("status") != "OK":
-    st.error("NO OPERAR: faltan al menos tres factores fundamentales vigentes para emitir una recomendación direccional.")
+    st.warning("ESPERAR: faltan al menos tres factores fundamentales vigentes para emitir una recomendación direccional.")
     st.write("Espera la actualización de las fuentes macroeconómicas. No se inventa una puntuación fundamental.")
 elif buy <= 0 or sell <= 0 or sell > buy:
-    st.error("NO OPERAR: introduce cotizaciones válidas de compra y venta de Littio.")
+    st.warning("ESPERAR: introduce cotizaciones válidas de compra y venta de Littio para evaluar el costo real de entrada y salida.")
 elif not quote_confirmed or quote_age_minutes > 15:
-    st.error("NO OPERAR: confirma que los precios son actuales y que fueron copiados hace 15 minutos o menos.")
+    st.warning("ESPERAR: confirma que los precios son actuales y que fueron copiados hace 15 minutos o menos.")
 else:
     current_technical_score = signal(daily)[1]
     exit_advice = evaluate_exit_decision(
@@ -745,7 +745,7 @@ else:
         data_status=quality_report.status,
         quote_confirmed_by_user=True,
         quote_age_hours=float(quote_age_minutes) / 60.0,
-        has_usd_position=has_usd_position,
+        has_usd_position=bool(has_usd_position and position_usd_quantity > 0),
     )
     if exit_advice["decision"] == "VENDER_USD":
         st.warning("VENDER USD — señal de salida para una posición existente.")
@@ -787,7 +787,7 @@ else:
         for reason in exit_advice["reasons"]:
             st.write(f"- {reason}")
     elif exit_advice["decision"] == "NO_OPERAR":
-        st.error("NO OPERAR")
+        st.warning("ESPERAR: los controles de datos o cotización no permiten emitir una recomendación fiable.")
         for reason in exit_advice["reasons"]:
             st.write(f"- {reason}")
     else:
