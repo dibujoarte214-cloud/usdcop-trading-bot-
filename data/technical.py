@@ -16,6 +16,8 @@ def calculate_indicators(data: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("Se requieren datos OHLC no vacíos.")
 
     x = data.copy()
+    if x.index.has_duplicates:
+        raise ValueError("El histórico contiene fechas duplicadas.")
     for column in required:
         x[column] = pd.to_numeric(x[column], errors="coerce")
     x = x.sort_index()
