@@ -109,6 +109,17 @@ class ExistingUsdPositionExitTests(unittest.TestCase):
         self.assertLess(result["net_pnl_cop"], 0)
         self.assertLess(result["net_return_pct"], 0)
 
+    def test_exit_rejects_fixed_fee_that_exceeds_sale_proceeds(self):
+        with self.assertRaises(ValueError):
+            calculate_usd_position_exit(
+                usd_quantity=1, average_entry_price_cop=4000,
+                current_sell_quote_cop=4100, sell_fixed_cop=4100,
+            )
+
+    def test_exit_accepts_numeric_strings_consistently(self):
+        result = calculate_usd_position_exit("2", "4000", "4100", "0", "0")
+        self.assertAlmostEqual(result["net_pnl_cop"], 200)
+
     def test_exit_rejects_invalid_values(self):
         invalid_cases = [
             {"usd_quantity": 0, "average_entry_price_cop": 4000, "current_sell_quote_cop": 4100},
