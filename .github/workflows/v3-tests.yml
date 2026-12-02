@@ -47,7 +47,7 @@ jobs:
         run: python scripts/check_macro_live.py
 
   market-data-live-check:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch'
     needs: unit-tests
     runs-on: ubuntu-latest
     steps:
