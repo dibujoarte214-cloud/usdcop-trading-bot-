@@ -120,6 +120,12 @@ class MacroFetchTests(unittest.TestCase):
         self.assertEqual(observation["components"]["us_target_midpoint_pct"], 3.875)
         self.assertEqual(diagnostic["status"], "OK")
 
+    def test_rate_differential_validates_lookback_and_timeout(self):
+        with self.assertRaises(ValueError):
+            fetch_rate_differential(lookback_days=30)
+        with self.assertRaises(ValueError):
+            fetch_rate_differential(timeout=0)
+
     def test_rate_differential_fails_closed_when_banrep_is_stale(self):
         session = Mock()
         banrep = Mock()
