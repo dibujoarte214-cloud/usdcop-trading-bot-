@@ -74,7 +74,10 @@ def historical_signal_scenarios(
         raise ValueError('El histórico contiene fechas duplicadas.')
 
     scores = technical_score(frame['close'])
+    daily_returns = frame['close'].pct_change()
+    signal_volatility = daily_returns.rolling(20).std() * math.sqrt(252) * 100.0
     scenarios = []
+    regime_scenarios = []
     for horizon in horizons:
         events, last_exit_index = [], -1
         for signal_index in range(204, len(frame) - horizon):
@@ -82,8 +85,10 @@ def historical_signal_scenarios(
             if exit_index >= len(frame) or entry_index <= last_exit_index:
                 continue
             score = float(scores.iloc[signal_index])
-            if not math.isfinite(score) or score < entry_score:
+            volatility = float(signal_volatility.iloc[signal_index])
+            if not math.isfinite(score) or score < entry_score or not math.isfinite(volatility):
                 continue
+            regime = 'LOW' if volatility < 8.0 else ('MEDIUM' if volatility < 15.0 else 'HIGH')
             entry_reference = float(frame['open'].iloc[entry_index])
             exit_reference = float(frame['close'].iloc[exit_index])
             entry_price = entry_reference * (1 + buy_slippage_pct / 100)
@@ -96,7 +101,7 @@ def historical_signal_scenarios(
                 'signal_date': frame.index[signal_index].isoformat(),
                 'entry_date': frame.index[entry_index].isoformat(),
                 'exit_date': frame.index[exit_index].isoformat(),
-                'technical_score': int(score), 'net_return_pct': net_return,
+                'technical_score': int(score), 'signal_volatility_20d_pct': volatility,\n                'volatility_regime': regime, 'net_return_pct': net_return,
             })
             last_exit_index = exit_index
         returns = [event['net_return_pct'] for event in events]
@@ -117,8 +122,46 @@ def historical_signal_scenarios(
             'sample_status': 'DESCRIPTIVE_ONLY' if sufficient else 'INSUFFICIENT_SAMPLE',
             'events': events,
         })
+        for regime in ('LOW', 'MEDIUM', 'HIGH'):
+            regime_returns = [
+                event['net_return_pct'] for event in events
+                if event['volatility_regime'] == regime
+            ]
+            regime_count = len(regime_returns)
+            regime_scenarios.append({
+                'horizon_sessions': horizon,
+                'volatility_regime': regime,
+                'event_count': regime_count,
+                'positive_events': sum(value > 0 for value in regime_returns),
+                'win_rate_pct': (
+                    sum(value > 0 for value in regime_returns) / regime_count * 100
+                    if regime_count else None
+                ),
+                'mean_net_return_pct': sum(regime_returns) / regime_count if regime_count else None,
+                'median_net_return_pct': (
+                    float(pd.Series(regime_returns).median()) if regime_count else None
+                ),
+                'p10_net_return_pct': (
+                    float(pd.Series(regime_returns).quantile(0.10)) if regime_count else None
+                ),
+                'p25_net_return_pct': (
+                    float(pd.Series(regime_returns).quantile(0.25)) if regime_count else None
+                ),
+                'p75_net_return_pct': (
+                    float(pd.Series(regime_returns).quantile(0.75)) if regime_count else None
+                ),
+                'p90_net_return_pct': (
+                    float(pd.Series(regime_returns).quantile(0.90)) if regime_count else None
+                ),
+                'worst_net_return_pct': min(regime_returns) if regime_count else None,
+                'best_net_return_pct': max(regime_returns) if regime_count else None,
+                'sample_status': (
+                    'DESCRIPTIVE_ONLY' if regime_count >= min_events else 'INSUFFICIENT_SAMPLE'
+                ),
+            })
     return {
-        'scenarios': scenarios, 'entry_score': entry_score, 'min_events': min_events,
+        'scenarios': scenarios, 'regime_scenarios': regime_scenarios,
+        'entry_score': entry_score, 'min_events': min_events,
         'warning': (
             'Estudio retrospectivo de eventos técnicos no solapados. Cada señal se conoce al cierre '
             'y entra en la apertura siguiente; los horizontes se miden en sesiones. Comisiones y '
