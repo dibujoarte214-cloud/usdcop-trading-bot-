@@ -10,7 +10,7 @@ from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
 from data.backtest import backtest_long_usd
 from data.technical import calculate_indicators
-from data.macro_sources import fetch_macro_observations
+from data.macro_sources import fetch_macro_observations, fetch_rate_differential
 from data.fundamental import score_fundamentals
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
@@ -28,6 +28,10 @@ def get_data():
 @st.cache_data(ttl=1800)
 def get_macro_data():
     return fetch_macro_observations(as_of=date.today())
+
+@st.cache_data(ttl=3600)
+def get_rate_differential_data():
+    return fetch_rate_differential(as_of=date.today())
 
 @st.cache_data(ttl=3600)
 def get_official_trm():
@@ -242,11 +246,35 @@ with tabs[6]:
                 right.caption(f"Observación: {info['current_date']} · Anterior: {info['previous_date']} · Fuente: {info['source']}")
             else:
                 st.error(f"{label}: dato no disponible. {info['reason']}")
+        rate_observation, rate_diagnostic = get_rate_differential_data()
+        if rate_observation is not None:
+            macro_observations["rate_differential_colombia_us"] = rate_observation
+            left, right = st.columns(2)
+            left.metric(
+                "Diferencial TPM Colombia – rango objetivo Fed",
+                f"{rate_diagnostic['current_spread_pp']:.3f} pp",
+                f"{rate_diagnostic['change_pp']:+.3f} pp vs. hace ~30 días",
+            )
+            right.caption(
+                f"TPM Colombia: {rate_diagnostic['colombia_rate_pct']:.2f}% "
+                f"({rate_diagnostic['colombia_observed_at']}) · "
+                f"Punto medio objetivo Fed: {rate_diagnostic['us_target_midpoint_pct']:.3f}% "
+                f"({rate_diagnostic['us_observed_at']})"
+            )
+            st.caption(
+                "Comparación: TPM diaria de BanRep menos punto medio del rango objetivo FOMC. "
+                "El diferencial se compara con su nivel de hace aproximadamente 30 días."
+            )
+        else:
+            st.warning(
+                "Diferencial de tasas no disponible: "
+                + rate_diagnostic.get("reason", "fuente no disponible")
+            )
         fundamental = score_fundamentals(macro_observations, as_of=date.today(), min_factors=3)
         st.metric("Estado del análisis fundamental", fundamental["status"])
         st.write(f"Factores vigentes: {fundamental['valid_factors']} de {fundamental['required_factors']} requeridos")
         st.info(fundamental["warning"])
-        st.caption("La puntuación no se activa todavía: hacen falta al menos tres factores vigentes. Diferencial de tasas Colombia–EE. UU., inflación relativa y riesgo país aún no están conectados.")
+        st.caption("La puntuación aún necesita al menos tres factores vigentes. Inflación relativa y riesgo país todavía no están conectados.")
     except (ValueError, KeyError, TypeError) as exc:
         st.error(f"No se pudo construir el resumen macro: {exc}")
     st.markdown("**Pendiente de integración:** tasas Colombia/Fed, inflación Colombia/EE. UU. y una fuente pública/licenciada de riesgo país. No se sustituirán con valores inventados.")
