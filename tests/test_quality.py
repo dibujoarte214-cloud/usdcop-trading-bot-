@@ -31,6 +31,12 @@ class MarketDataQualityTests(unittest.TestCase):
         report = validate_market_data(self.valid.drop(columns=["close"]), now=self.now)
         self.assertEqual(report.status, "REJECTED")
 
+    def test_missing_ohlc_column_is_rejected(self):
+        incomplete = self.valid.drop(columns=["high"])
+        report = validate_market_data(incomplete, now=self.now)
+        self.assertEqual(report.status, "REJECTED")
+        self.assertTrue(any("OHLC obligatorias" in issue for issue in report.issues))
+
     def test_duplicate_dates_are_rejected(self):
         duplicated = pd.concat([self.valid, self.valid.iloc[[-1]]])
         report = validate_market_data(duplicated, now=self.now)
