@@ -197,6 +197,11 @@ def fetch_rate_differential(
     The factor compares the latest spread with its value around 30 days earlier.
     This is a policy-rate differential, not a market yield or executable quote.
     """
+    if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) or lookback_days < 45:
+        raise ValueError("lookback_days debe ser un entero de al menos 45 para comparar con hace 30 días.")
+    if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout <= 0:
+        raise ValueError("timeout debe ser un entero positivo.")
+
     today = as_of or date.today()
     start = today - timedelta(days=lookback_days)
     client = session or requests.Session()
