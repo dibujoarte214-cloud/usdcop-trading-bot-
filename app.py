@@ -68,7 +68,7 @@ st.sidebar.warning("Yahoo Finance COP=X es una referencia secundaria y provision
 if st.sidebar.button("Actualizar datos"): st.cache_data.clear(); st.rerun()
 raw=get_data()
 source_metadata = build_market_data_metadata(raw)
-quality_report = validate_market_data(raw, min_rows=250)
+quality_report = validate_market_data(raw, min_rows=1000)
 if quality_report.status == "REJECTED":
     st.error("Datos rechazados: no se calcularán señales técnicas.")
     for issue in quality_report.issues:
