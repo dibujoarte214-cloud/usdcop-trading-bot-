@@ -17,6 +17,7 @@ from data.fundamental import score_fundamentals
 from data.risk_gate import evaluate_trade_permission
 from data.calculator import calculate_spot_round_trip, required_sell_price_for_target_return
 from data.quote_analysis import compare_executable_quotes
+from data.manual_quote_check import assess_manual_quote_context
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
 st.title("USD/COP Intelligence")
@@ -208,6 +209,37 @@ with tabs[3]:
                     "La prima compara el precio al que compras USD con la TRM. "
                     "El descuento compara el precio al que vendes USD con la TRM. "
                     "El spread se calcula sobre el punto medio de ambas cotizaciones."
+                )
+
+                st.subheader("Prechequeo informativo de la cotización manual")
+                st.caption(
+                    "Indica hace cuántos minutos observaste estos precios. Este dato es autodeclarado; "
+                    "la aplicación no puede comprobar la hora, vigencia ni ejecutabilidad de la cotización."
+                )
+                quote_age_input = st.number_input(
+                    "Antigüedad estimada de la cotización (minutos)",
+                    min_value=0.0, value=999.0, step=1.0, key="manual_quote_age_minutes"
+                )
+                market_volatility_pct = None
+                if not raw.empty and "volatility20_pct" in daily.columns:
+                    latest_volatility = daily.iloc[-1]["volatility20_pct"]
+                    if pd.notna(latest_volatility):
+                        market_volatility_pct = float(latest_volatility)
+                quote_context = assess_manual_quote_context(
+                    quote_age_minutes=float(quote_age_input),
+                    spread_pct=float(quote_comparison["platform_spread_pct_midpoint"]),
+                    volatility_pct=market_volatility_pct,
+                )
+                if quote_context["flags"]:
+                    st.warning("Prechequeo: REVISAR")
+                    for flag in quote_context["flags"]:
+                        st.write(f"- {flag}")
+                else:
+                    st.info("Prechequeo: sin alertas informativas en los datos introducidos.")
+                st.caption(quote_context["warning"])
+                st.caption(
+                    "Incluso si no aparecen alertas, esto NO es una autorización para operar. "
+                    "La cotización sigue siendo manual y no verificada por un proveedor."
                 )
 
                 st.divider()
