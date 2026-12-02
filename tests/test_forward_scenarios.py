@@ -30,6 +30,22 @@ class HistoricalSignalScenarioTests(unittest.TestCase):
                 self.assertGreater(current["exit_date"], current["entry_date"])
             self.assertTrue(all(event["entry_date"] > event["signal_date"] for event in events))
 
+    def test_event_signals_start_only_after_indicator_warmup(self):
+        result = historical_signal_scenarios(
+            self.data, horizons=(5,), min_events=2
+        )
+        events = result["scenarios"][0]["events"]
+        self.assertTrue(events)
+        self.assertTrue(all(
+            event["signal_date"] >= self.data.index[204].isoformat()
+            for event in events
+        ))
+
+    def test_requires_full_warmup_and_forward_horizon(self):
+        short = self.data.iloc[:209]
+        with self.assertRaises(ValueError):
+            historical_signal_scenarios(short, horizons=(5,))
+
     def test_costs_do_not_improve_historical_net_returns(self):
         free = historical_signal_scenarios(self.data, horizons=(5,), min_events=2)
         costly = historical_signal_scenarios(
