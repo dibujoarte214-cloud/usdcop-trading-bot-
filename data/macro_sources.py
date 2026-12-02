@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from io import StringIO
+from html.parser import HTMLParser
 from typing import Optional
 
 import pandas as pd
@@ -313,11 +314,11 @@ DANE_IPC_HISTORY_URL = (
     "https://www.dane.gov.co/index.php/estadisticas-por-tema/precios-y-costos/"
     "indice-de-precios-al-consumidor-ipc/ipc-informacion-tecnica"
 )
-BLS_CPI_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0"
+BLS_CPI_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
 BLS_CPI_SERIES = "CUUR0000SA0"
 
 
-class _DaneAnchorParser(__import__("html.parser", fromlist=["HTMLParser"]).HTMLParser):
+class _DaneAnchorParser(HTMLParser):
     """Collect anchor hrefs and visible/alt text without a third-party parser."""
 
     def __init__(self):
@@ -448,7 +449,11 @@ def parse_bls_cpi_json(payload: dict) -> pd.Series:
     if not isinstance(payload, dict) or payload.get("status") != "REQUEST_SUCCEEDED":
         raise MacroDataError("BLS: la API no devolvió REQUEST_SUCCEEDED.")
     try:
-        series_list = payload["Results"]["series"]
+        result_block = payload["Results"]
+        if isinstance(result_block, list):
+            series_list = result_block[0]["series"]
+        else:
+            series_list = result_block["series"]
         series = next(item for item in series_list if item.get("seriesID") == BLS_CPI_SERIES)
         rows = series["data"]
     except (KeyError, StopIteration, TypeError) as exc:
@@ -511,9 +516,14 @@ def fetch_inflation_differential(
         colombia_index = parse_dane_linked_index_workbook(xlsx_response.content, as_of=today)
 
         start_year = today.year - lookback_years
-        bls_response = client.get(
+        bls_response = client.post(
             BLS_CPI_URL,
-            params={"startyear": str(start_year), "endyear": str(today.year)},
+            json={
+                "seriesid": [BLS_CPI_SERIES],
+                "startyear": str(start_year),
+                "endyear": str(today.year),
+            },
+            headers={"Content-Type": "application/json"},
             timeout=timeout,
         )
         bls_response.raise_for_status()
