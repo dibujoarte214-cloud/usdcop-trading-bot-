@@ -1,8 +1,8 @@
 """Conservative, explainable decision gates for a USD/COP spot workflow.
 
-This is a rules engine, not a predictive model or trading recommendation.
-It refuses to emit BUY when data, executable quotes, risk inputs or edge
-estimates are missing or unreliable.
+This is a conservative rules engine, not a predictive model.
+BUY is intentionally disabled until a prospective forecast is integrated
+and validated out of sample using real market data and executable costs.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def evaluate_decision(
     max_drawdown_pct: float = 2.0,
     max_quote_age_hours: float = 1.0,
 ) -> dict:
-    """Return COMPRAR_USD, ESPERAR or NO_OPERAR with explicit gate reasons.
+    """Return ESPERAR or NO_OPERAR. BUY is intentionally fail-closed pending validated forecasting.
 
     expected_net_return_pct must already include spread, fees and fixed costs.
     estimated_drawdown_pct is a non-negative risk estimate in percentage points.
@@ -93,16 +93,11 @@ def evaluate_decision(
                 "fundamental_score": fundamental_score, "expected_net_return_pct": expected_edge,
                 "estimated_drawdown_pct": estimated_risk}
 
-    if technical_score >= 3 and fundamental_score >= 2:
-        return {"decision": "COMPRAR_USD", "reasons": [
-            "Los sesgos técnico y fundamental coinciden al alza.",
-            "La cotización está verificada y vigente.",
-            "El retorno neto supera el mínimo y el riesgo está dentro del límite.",
-        ], "technical_score": technical_score, "fundamental_score": fundamental_score,
-            "expected_net_return_pct": expected_edge, "estimated_drawdown_pct": estimated_risk}
-
+    # Compra deliberadamente bloqueada: el repositorio aún no integra un
+    # pronóstico prospectivo con evidencia walk-forward validada sobre datos
+    # reales y costos ejecutables. Scores y estimaciones aisladas no bastan.
     return {"decision": "ESPERAR", "reasons": [
-        "Los filtros de datos, cotización y riesgo pasan, pero los sesgos no confirman una compra conjunta."
+        "La compra permanece deshabilitada hasta integrar y validar fuera de muestra un pronóstico de retorno neto y riesgo."
     ], "technical_score": technical_score, "fundamental_score": fundamental_score,
         "expected_net_return_pct": expected_edge, "estimated_drawdown_pct": estimated_risk}
 
