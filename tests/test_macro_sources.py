@@ -237,7 +237,8 @@ class InflationAdapterTests(unittest.TestCase):
         bls = Mock()
         bls.raise_for_status.return_value = None
         bls.json.return_value = self.make_bls_payload()
-        session.get.side_effect = [page, xlsx, bls]
+        session.get.side_effect = [page, xlsx]
+        session.post.return_value = bls
 
         observation, diagnostic = fetch_inflation_differential(
             as_of=date(2026, 11, 30), session=session
@@ -251,7 +252,9 @@ class InflationAdapterTests(unittest.TestCase):
             observation["current"],
             diagnostic["colombia_yoy_pct"] - diagnostic["us_yoy_pct"],
         )
-        self.assertEqual(session.get.call_count, 3)
+        self.assertEqual(session.get.call_count, 2)
+        self.assertEqual(session.post.call_count, 1)
+        self.assertEqual(session.post.call_args.kwargs["json"]["seriesid"], ["CUUR0000SA0"])
 
     def test_inflation_differential_fails_closed_on_invalid_dane_page(self):
         session = Mock()
