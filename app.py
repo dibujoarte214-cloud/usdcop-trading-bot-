@@ -29,7 +29,7 @@ st.caption("Asistente de decisión USD/COP: analiza cuándo COMPRAR, ESPERAR o V
 @st.cache_data(ttl=900)
 def get_data():
     downloaded = yf.download(
-        "COP=X", period="10y", interval="1d", auto_adjust=True,
+        "COP=X", period="10y", interval="1d", auto_adjust=True, repair=True,
         progress=False, group_by="column", threads=False,
     )
     return normalize_yfinance_history(downloaded)
