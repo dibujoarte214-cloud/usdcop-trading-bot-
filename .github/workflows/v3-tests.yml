@@ -43,3 +43,5 @@ jobs:
           pip install -r requirements.txt
       - name: Query official BanRep TRM endpoint
         run: python scripts/check_banrep_live.py
+      - name: Check BanRep and Fed policy-rate sources
+        run: python scripts/check_macro_live.py
