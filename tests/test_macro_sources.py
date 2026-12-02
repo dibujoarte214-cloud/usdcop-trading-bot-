@@ -83,11 +83,11 @@ class MacroFetchTests(unittest.TestCase):
 
     def test_banrep_tpm_parser_selects_daily_policy_rate(self):
         csv = (
-            "FREQ,REF_AREA,MEASURE,UNIT_MEASURE,TIME_PERIOD,OBS_VALUE,OBS_STATUS\\n"
-            "D,COL,IRCBRM01,PA,2026-11-27,10.00,A\\n"
-            "D,COL,IRCBRM01,PA,2026-11-30,10.25,A\\n"
-            "M,COL,IRCBRM01,PA,2026-11,10.10,A\\n"
-            "D,COL,IRCBRM02,PA,2026-11-30,9.00,A\\n"
+            "FREQ,REF_AREA,MEASURE,UNIT_MEASURE,TIME_PERIOD,OBS_VALUE,OBS_STATUS\n"
+            "D,COL,IRCBRM01,PA,2026-11-27,10.00,A\n"
+            "D,COL,IRCBRM01,PA,2026-11-30,10.25,A\n"
+            "M,COL,IRCBRM01,PA,2026-11,10.10,A\n"
+            "D,COL,IRCBRM02,PA,2026-11-30,9.00,A\n"
         )
         result = parse_banrep_tpm_csv(csv)
         self.assertEqual(len(result), 2)
@@ -98,16 +98,16 @@ class MacroFetchTests(unittest.TestCase):
         banrep = Mock()
         banrep.raise_for_status.return_value = None
         banrep.text = (
-            "FREQ,REF_AREA,MEASURE,UNIT_MEASURE,TIME_PERIOD,OBS_VALUE,OBS_STATUS\\n"
-            "D,COL,IRCBRM01,PA,2026-10-30,10.00,A\\n"
-            "D,COL,IRCBRM01,PA,2026-11-30,10.25,A\\n"
+            "FREQ,REF_AREA,MEASURE,UNIT_MEASURE,TIME_PERIOD,OBS_VALUE,OBS_STATUS\n"
+            "D,COL,IRCBRM01,PA,2026-10-30,10.00,A\n"
+            "D,COL,IRCBRM01,PA,2026-11-30,10.25,A\n"
         )
         fred = Mock()
         fred.raise_for_status.return_value = None
         fred.text = (
-            "observation_date,DFEDTARU,DFEDTARL\\n"
-            "2026-10-30,4.00,3.75\\n"
-            "2026-11-30,4.00,3.75\\n"
+            "observation_date,DFEDTARU,DFEDTARL\n"
+            "2026-10-30,4.00,3.75\n"
+            "2026-11-30,4.00,3.75\n"
         )
         session.get.side_effect = [banrep, fred]
 
@@ -131,15 +131,15 @@ class MacroFetchTests(unittest.TestCase):
         banrep = Mock()
         banrep.raise_for_status.return_value = None
         banrep.text = (
-            "FREQ,REF_AREA,MEASURE,UNIT_MEASURE,TIME_PERIOD,OBS_VALUE,OBS_STATUS\\n"
-            "D,COL,IRCBRM01,PA,2026-10-01,10.00,A\\n"
+            "FREQ,REF_AREA,MEASURE,UNIT_MEASURE,TIME_PERIOD,OBS_VALUE,OBS_STATUS\n"
+            "D,COL,IRCBRM01,PA,2026-10-01,10.00,A\n"
         )
         fred = Mock()
         fred.raise_for_status.return_value = None
         fred.text = (
-            "observation_date,DFEDTARU,DFEDTARL\\n"
-            "2026-10-01,4.00,3.75\\n"
-            "2026-11-30,4.00,3.75\\n"
+            "observation_date,DFEDTARU,DFEDTARL\n"
+            "2026-10-01,4.00,3.75\n"
+            "2026-11-30,4.00,3.75\n"
         )
         session.get.side_effect = [banrep, fred]
         observation, diagnostic = fetch_rate_differential(
