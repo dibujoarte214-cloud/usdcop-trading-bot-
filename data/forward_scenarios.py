@@ -58,8 +58,8 @@ def historical_signal_scenarios(
         raise ValueError('Las comisiones deben ser inferiores al 100%.')
     if buy_slippage_pct >= 100 or sell_slippage_pct >= 100:
         raise ValueError('El deslizamiento debe ser inferior al 100%.')
-    if len(data) < max(horizons) + 2:
-        raise ValueError('Histórico insuficiente para el horizonte solicitado.')
+    if len(data) < 205 + max(horizons):
+        raise ValueError('Histórico insuficiente: se requieren 205 sesiones de inicialización y el horizonte completo.')
 
     frame = data[['open', 'close']].copy().sort_index()
     for column in ('open', 'close'):
