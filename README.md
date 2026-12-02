@@ -10,7 +10,8 @@ Panel experimental de análisis USD/COP, consulta de TRM oficial y simulación m
 - **Técnicos:** EMA 20/50/200, RSI, MACD, ATR, Bollinger, volatilidad, soportes/resistencias y rupturas.
 - **Calculadora spot:** el usuario introduce precios de compra/venta y comisiones/cargos observados en su plataforma. Los precios deben reflejar el spread mostrado.
 - **Backtesting:** estrategia técnica exploratoria con decisión al cierre y ejecución simulada en la apertura siguiente; compara estrategia, comprar y mantener USD y mantener COP. Las curvas incorporan los costos de liquidación final.
-- **Motor fundamental base:** puntuación direccional explicable para DXY, Brent, diferencial de tasas Colombia–EE. UU., prima de riesgo e inflación relativa. Exige fuente y fecha por observación, aplica límites de antigüedad según frecuencia y se abstiene cuando faltan factores. Aún no descarga automáticamente estas series.
+- **Motor fundamental base:** puntuación direccional explicable para dólar global, Brent, diferencial de tasas Colombia–EE. UU., prima de riesgo e inflación relativa. Exige fuente y fecha por observación, aplica límites de antigüedad según frecuencia y se abstiene cuando faltan factores.
+- **Primeros conectores macro:** descarga de CSV público de FRED para `DTWEXBGS` (índice amplio ponderado del dólar, proxy y NO DXY de ICE) y `DCOILBRENTEU` (Brent spot). La interfaz muestra valor, variación, fecha y fuente. Con solo dos factores, el motor exige tres y permanece en `INSUFFICIENT_DATA`; no genera sesgo fundamental ni señal de compra.
 - **Puertas de decisión:** reglas conservadoras que solo permiten `COMPRAR_USD` si coinciden técnico y fundamentales, existe cotización ejecutable verificada y vigente, el retorno esperado ya descuenta costos y el riesgo estimado está dentro del límite. Si faltan datos o controles, devuelve `NO_OPERAR`; si los sesgos no coinciden, `ESPERAR`. Es un filtro, no un modelo predictivo.
 
 ## Instalación
@@ -37,7 +38,9 @@ El primer comando ejecuta pruebas unitarias. El segundo comprueba conectividad y
 2. La TRM es una referencia diaria, no una tasa intradía.
 3. El backtest es exploratorio: no incorpora deslizamiento, impuestos, liquidez, latencia ni todas las condiciones reales de ejecución. El pasado no predice rendimientos futuros.
 4. Las comisiones son entradas manuales; no se atribuyen tarifas no verificadas a Littio.
-5. El módulo fundamental automatizado y un motor de decisión calibrado y validado siguen pendientes. No presentar noticias, tasas ni datos macroeconómicos sin fuentes verificables.
+5. Los conectores FRED usan el endpoint de exportación CSV del gráfico, no la API oficial de observaciones con clave; es una dependencia pública que puede cambiar. Las series `DTWEXBGS` y `DCOILBRENTEU` son indicadores de contexto, no el DXY de ICE ni precios ejecutables.
+6. Tasas colombianas/estadounidenses, inflación relativa y riesgo país aún no están conectados. El módulo se abstiene mientras no haya al menos tres factores vigentes.
+7. El motor de decisión no está conectado al panel ni debe activarse hasta tener cotización ejecutable de la plataforma, costos, retorno neto y riesgo validados.
 
 ## Próximas fases
 
