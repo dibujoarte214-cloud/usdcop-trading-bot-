@@ -16,7 +16,7 @@ from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
 from data.risk_gate import evaluate_trade_permission
-from data.calculator import calculate_spot_round_trip, required_sell_price_for_target_return
+from data.calculator import calculate_spot_round_trip, calculate_usd_position_exit, required_sell_price_for_target_return
 from data.quote_analysis import compare_executable_quotes
 from data.decision import evaluate_exit_decision
 from data.manual_quote_check import assess_manual_quote_context
@@ -384,6 +384,23 @@ with tabs[4]:
     st.divider()
     st.subheader("Datos para la recomendación")
     has_usd_position = st.checkbox("Actualmente tengo dólares en Littio", key="advice_has_usd_position")
+    if has_usd_position:
+        position_left, position_right = st.columns(2)
+        with position_left:
+            position_usd_quantity = st.number_input(
+                "Cantidad de USD que mantengo", min_value=0.0, value=0.0,
+                step=10.0, key="advice_position_usd_quantity"
+            )
+        with position_right:
+            position_average_entry = st.number_input(
+                "Costo promedio de adquisición (COP por USD)",
+                min_value=0.0, value=0.0, step=10.0,
+                key="advice_position_average_entry"
+            )
+        st.caption(
+            "Usa el costo histórico total por USD, incluyendo los costos de adquisición que ya pagaste. "
+            "No se vuelven a cobrar aquí; solo se descuentan la comisión y el cargo de la venta actual."
+        )
     quote_confirmed = st.checkbox("Confirmo que acabo de copiar los precios actuales que muestra Littio", key="advice_quote_confirmed")
     quote_age_minutes = st.number_input("¿Hace cuántos minutos copiaste esos precios?", min_value=0.0, value=999.0, step=1.0, key="advice_quote_age_minutes")
     st.caption("La confirmación es tuya: la app no puede verificar la cuenta ni la cotización. No se utilizarán precios viejos como si fueran actuales.")
@@ -683,6 +700,41 @@ else:
     )
     if exit_advice["decision"] == "VENDER_USD":
         st.warning("VENDER USD — señal de salida para una posición existente.")
+        if position_usd_quantity > 0 and position_average_entry > 0 and sell > 0:
+            try:
+                position_exit = calculate_usd_position_exit(
+                    usd_quantity=float(position_usd_quantity),
+                    average_entry_price_cop=float(position_average_entry),
+                    current_sell_quote_cop=float(sell),
+                    sell_fee_pct=float(fee_sell),
+                    sell_fixed_cop=float(fixed_sell),
+                )
+                px1, px2, px3 = st.columns(3)
+                px1.metric(
+                    "COP netos si vendes ahora",
+                    f"${position_exit['net_proceeds_cop']:,.0f}",
+                )
+                px2.metric(
+                    "Pérdida / ganancia neta estimada",
+                    f"${position_exit['net_pnl_cop']:,.0f}",
+                    f"{position_exit['net_return_pct']:+.2f}%",
+                )
+                px3.metric(
+                    "Precio de equilibrio",
+                    f"${position_exit['break_even_sell_price']:,.2f} COP/USD",
+                )
+                st.caption(
+                    "Estimación sobre tu costo promedio declarado y la cotización manual actual. "
+                    "Una pérdida al vender no invalida por sí sola la alerta de salida: compara "
+                    "el costo de salir ahora con el riesgo de mantener la posición."
+                )
+            except ValueError as position_error:
+                st.error(f"No se pudo estimar el resultado de salida: {position_error}")
+        else:
+            st.info(
+                "Para calcular la pérdida o ganancia neta de tu posición, introduce la cantidad "
+                "de USD y el costo promedio de adquisición. La señal direccional no los sustituye."
+            )
         for reason in exit_advice["reasons"]:
             st.write(f"- {reason}")
     elif exit_advice["decision"] == "NO_OPERAR":
