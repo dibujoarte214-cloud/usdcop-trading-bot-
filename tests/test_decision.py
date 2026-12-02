@@ -25,7 +25,7 @@ class DecisionGateTests(unittest.TestCase):
         self.assertEqual(result["decision"], "COMPRAR_USD")
 
     def test_missing_verified_quote_blocks_buy(self):
-        result = self.evaluate(executable_quote_verified=False)
+        result = self.evaluate(quote_confirmed_by_user=False)
         self.assertEqual(result["decision"], "NO_OPERAR")
         self.assertTrue(any("cotización ejecutable" in x for x in result["reasons"]))
 
