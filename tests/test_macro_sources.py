@@ -4,6 +4,8 @@ from datetime import date
 
 import pandas as pd
 import requests
+from io import BytesIO
+from openpyxl import Workbook
 
 from data.macro_sources import (
     MacroDataError,
@@ -12,6 +14,10 @@ from data.macro_sources import (
     parse_banrep_tpm_csv,
     parse_fred_multiple_csv,
     fetch_rate_differential,
+    find_dane_index_workbook_url,
+    parse_dane_linked_index_workbook,
+    parse_bls_cpi_json,
+    fetch_inflation_differential,
 )
 
 
@@ -160,6 +166,111 @@ class MacroFetchTests(unittest.TestCase):
         self.assertIsNone(observation)
         self.assertEqual(diagnostic["status"], "ERROR")
         self.assertIn("desactualizada", diagnostic["reason"])
+
+
+class InflationAdapterTests(unittest.TestCase):
+    @staticmethod
+    def make_dane_workbook():
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = "Indices"
+        sheet.append(["Índices IPC total nacional", None, None, None])
+        sheet.append(["Mes", 2024, 2025, 2026])
+        months = [
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+        ]
+        for month_number, month in enumerate(months, start=1):
+            sheet.append([month, 90 + month_number, 100 + month_number, 106 + month_number])
+        output = BytesIO()
+        workbook.save(output)
+        return output.getvalue()
+
+    @staticmethod
+    def make_bls_payload():
+        rows = []
+        for year, base, last_month in [(2026, 306, 10), (2025, 300, 12), (2024, 290, 12)]:
+            for month in range(last_month, 0, -1):
+                rows.append({
+                    "year": str(year),
+                    "period": f"M{month:02d}",
+                    "periodName": "Month",
+                    "value": str(base + month),
+                    "footnotes": [],
+                })
+        return {
+            "status": "REQUEST_SUCCEEDED",
+            "Results": {"series": [{"seriesID": "CUUR0000SA0", "data": rows}]},
+        }
+
+    def test_dane_page_discovers_linked_index_workbook(self):
+        html = '<a href="/files/indices.xlsx"><img alt="Índices. Series de empalme"></a>'
+        self.assertEqual(
+            find_dane_index_workbook_url(html),
+            "https://www.dane.gov.co/files/indices.xlsx",
+        )
+
+    def test_dane_workbook_extracts_monthly_index_by_year(self):
+        series = parse_dane_linked_index_workbook(
+            self.make_dane_workbook(), as_of=date(2026, 11, 30)
+        )
+        self.assertEqual(float(series.loc[pd.Period("2026-10", freq="M")]), 116.0)
+        self.assertNotIn(pd.Period("2026-12", freq="M"), series.index)
+
+    def test_bls_parser_extracts_monthly_cpi_and_ignores_annual_average(self):
+        payload = self.make_bls_payload()
+        payload["Results"]["series"][0]["data"].append({
+            "year": "2026", "period": "M13", "value": "9999"
+        })
+        series = parse_bls_cpi_json(payload)
+        self.assertIn(pd.Period("2026-10", freq="M"), series.index)
+        self.assertNotIn(pd.Period("2026-13", freq="M"), series.index)
+
+    def test_inflation_differential_aligns_same_months_and_returns_components(self):
+        session = Mock()
+        page = Mock()
+        page.raise_for_status.return_value = None
+        page.text = '<a href="/files/indices.xlsx">Índices. Series de empalme</a>'
+        xlsx = Mock()
+        xlsx.raise_for_status.return_value = None
+        xlsx.content = self.make_dane_workbook()
+        bls = Mock()
+        bls.raise_for_status.return_value = None
+        bls.json.return_value = self.make_bls_payload()
+        session.get.side_effect = [page, xlsx, bls]
+
+        observation, diagnostic = fetch_inflation_differential(
+            as_of=date(2026, 11, 30), session=session
+        )
+        self.assertIsNotNone(observation)
+        self.assertEqual(diagnostic["status"], "OK")
+        self.assertEqual(diagnostic["period"], "2026-10")
+        self.assertEqual(observation["max_age_days"], 60)
+        self.assertEqual(observation["components"]["previous_period"], "2026-09")
+        self.assertAlmostEqual(
+            observation["current"],
+            diagnostic["colombia_yoy_pct"] - diagnostic["us_yoy_pct"],
+        )
+        self.assertEqual(session.get.call_count, 3)
+
+    def test_inflation_differential_fails_closed_on_invalid_dane_page(self):
+        session = Mock()
+        page = Mock()
+        page.raise_for_status.return_value = None
+        page.text = "<html>sin enlace al archivo oficial</html>"
+        session.get.return_value = page
+        observation, diagnostic = fetch_inflation_differential(
+            as_of=date(2026, 11, 30), session=session
+        )
+        self.assertIsNone(observation)
+        self.assertEqual(diagnostic["status"], "ERROR")
+        self.assertIn("no se encontró", diagnostic["reason"])
+
+    def test_inflation_adapter_validates_parameters(self):
+        with self.assertRaises(ValueError):
+            fetch_inflation_differential(lookback_years=1)
+        with self.assertRaises(ValueError):
+            fetch_inflation_differential(timeout=0)
 
 
 if __name__ == "__main__":
