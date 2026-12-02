@@ -77,7 +77,7 @@ def historical_signal_scenarios(
     scenarios = []
     for horizon in horizons:
         events, last_exit_index = [], -1
-        for signal_index in range(len(frame) - horizon):
+        for signal_index in range(204, len(frame) - horizon):
             entry_index, exit_index = signal_index + 1, signal_index + horizon
             if exit_index >= len(frame) or entry_index <= last_exit_index:
                 continue
@@ -108,7 +108,7 @@ def historical_signal_scenarios(
             'win_rate_pct': sum(value > 0 for value in returns) / count * 100 if count else None,
             'mean_net_return_pct': sum(returns) / count if count else None,
             'median_net_return_pct': float(pd.Series(returns).median()) if count else None,
-            'p10_net_return_pct': float(pd.Series(returns).quantile(0.10)) if count else None,
+            'p10_net_return_pct': float(pd.Series(returns).quantile(0.10)) if count else None,\n            'p25_net_return_pct': float(pd.Series(returns).quantile(0.25)) if count else None,\n            'p75_net_return_pct': float(pd.Series(returns).quantile(0.75)) if count else None,\n            'p90_net_return_pct': float(pd.Series(returns).quantile(0.90)) if count else None,
             'worst_net_return_pct': min(returns) if count else None,
             'best_net_return_pct': max(returns) if count else None,
             'sample_status': 'DESCRIPTIVE_ONLY' if sufficient else 'INSUFFICIENT_SAMPLE',
