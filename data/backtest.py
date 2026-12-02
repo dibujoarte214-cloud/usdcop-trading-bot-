@@ -41,6 +41,8 @@ def backtest_long_usd(
     initial_cop: float = 100_000.0,
     buy_fee_pct: float = 0.0,
     sell_fee_pct: float = 0.0,
+    buy_slippage_pct: float = 0.0,
+    sell_slippage_pct: float = 0.0,
     buy_fixed_cop: float = 0.0,
     sell_fixed_cop: float = 0.0,
     entry_score: int = 3,
@@ -61,6 +63,8 @@ def backtest_long_usd(
         "capital": initial_cop,
         "comisión de compra": buy_fee_pct,
         "comisión de venta": sell_fee_pct,
+        "deslizamiento de compra": buy_slippage_pct,
+        "deslizamiento de venta": sell_slippage_pct,
         "cargo fijo de compra": buy_fixed_cop,
         "cargo fijo de venta": sell_fixed_cop,
     }
@@ -79,6 +83,8 @@ def backtest_long_usd(
         raise ValueError("El cargo fijo de compra debe ser inferior al capital.")
     if buy_fee_pct >= 100 or sell_fee_pct >= 100:
         raise ValueError("Las comisiones porcentuales deben ser inferiores al 100%.")
+    if buy_slippage_pct >= 100 or sell_slippage_pct >= 100:
+        raise ValueError("El deslizamiento porcentual debe ser inferior al 100%.")
     if isinstance(entry_score, bool) or isinstance(exit_score, bool):
         raise ValueError("Los umbrales de señal deben ser enteros.")
     if not isinstance(entry_score, int) or not isinstance(exit_score, int):
@@ -124,23 +130,26 @@ def backtest_long_usd(
         if not in_usd and decision == 1:
             spend = cash - buy_fixed_cop
             if spend > 0:
-                usd = (spend / price) * (1 - buy_fee_pct / 100)
+                execution_price = price * (1 + buy_slippage_pct / 100)
+                usd = (spend / execution_price) * (1 - buy_fee_pct / 100)
                 cash, in_usd = 0.0, True
-                trades.append({"date": frame.index[i], "side": "BUY", "price": price})
+                trades.append({"date": frame.index[i], "side": "BUY", "price": price, "execution_price": execution_price})
         elif in_usd and decision == -1:
-            gross_proceeds = usd * price * (1 - sell_fee_pct / 100)
+            execution_price = price * (1 - sell_slippage_pct / 100)
+            gross_proceeds = usd * execution_price * (1 - sell_fee_pct / 100)
             if gross_proceeds < sell_fixed_cop:
                 raise ValueError("El cargo fijo de venta supera el producto neto de la operación.")
             cash = gross_proceeds - sell_fixed_cop
             usd, in_usd = 0.0, False
-            trades.append({"date": frame.index[i], "side": "SELL", "price": price})
+            trades.append({"date": frame.index[i], "side": "SELL", "price": price, "execution_price": execution_price})
         close_price = float(frame.iloc[i]["close"])
         equity_values.append(cash + usd * close_price)
 
     equity = pd.Series(equity_values, index=frame.index, dtype=float)
     final_price = float(frame.iloc[-1]["close"])
     strategy_value = cash + usd * final_price
-    final_gross_proceeds = usd * final_price * (1 - sell_fee_pct / 100)
+    final_execution_price = final_price * (1 - sell_slippage_pct / 100)
+    final_gross_proceeds = usd * final_execution_price * (1 - sell_fee_pct / 100)
     if in_usd and final_gross_proceeds < sell_fixed_cop:
         raise ValueError("El cargo fijo de venta supera el producto de la liquidación final.")
     strategy_liquidation = final_gross_proceeds - sell_fixed_cop if in_usd else cash
@@ -148,9 +157,11 @@ def backtest_long_usd(
     equity.iloc[-1] = strategy_liquidation
     drawdown = (equity / equity.cummax() - 1.0) * 100.0
 
-    first_execution_price = float(frame.iloc[trade_start_index]["open"])
+    first_reference_price = float(frame.iloc[trade_start_index]["open"])
+    first_execution_price = first_reference_price * (1 + buy_slippage_pct / 100)
     held_usd = ((initial_cop - buy_fixed_cop) / first_execution_price) * (1 - buy_fee_pct / 100)
-    buy_hold_gross = held_usd * final_price * (1 - sell_fee_pct / 100)
+    buy_hold_execution_price = final_price * (1 - sell_slippage_pct / 100)
+    buy_hold_gross = held_usd * buy_hold_execution_price * (1 - sell_fee_pct / 100)
     if buy_hold_gross < sell_fixed_cop:
         raise ValueError("El cargo fijo de venta supera el producto de comprar y mantener.")
     buy_hold_value = buy_hold_gross - sell_fixed_cop
@@ -184,7 +195,9 @@ def backtest_long_usd(
         "end_date": frame.index[-1].isoformat(),
         "execution": "Señal al cierre; ejecución en apertura siguiente",
         "trade_start_index": trade_start_index,
-        "warning": "Simulación histórica con datos de referencia; no incluye deslizamiento, impuestos, liquidez ni diferencias específicas de Littio.",
+        "buy_slippage_pct": buy_slippage_pct,
+        "sell_slippage_pct": sell_slippage_pct,
+        "warning": "Simulación histórica con datos de referencia; el deslizamiento es un supuesto configurable, no una medición de Littio. No incluye impuestos, liquidez, latencia ni diferencias específicas de ejecución.",
     }
 
 
