@@ -10,6 +10,9 @@ import math
 import pandas as pd
 
 
+INDICATOR_WARMUP_SESSIONS = 1000
+
+
 def technical_score(close: pd.Series) -> pd.Series:
     """Reproduce la puntuación EMA/MACD/RSI usada por el prototipo."""
     c = pd.to_numeric(close, errors="coerce")
@@ -47,7 +50,7 @@ def backtest_long_usd(
     sell_fixed_cop: float = 0.0,
     entry_score: int = 3,
     exit_score: int = -3,
-    trade_start_index: int = 205,
+    trade_start_index: int = INDICATOR_WARMUP_SESSIONS,
 ) -> dict:
     """Compare strategy, buy-and-hold USD and no-trade in COP.
 
@@ -95,8 +98,11 @@ def backtest_long_usd(
         raise ValueError("El umbral de entrada debe ser mayor que el umbral de salida para evitar señales solapadas.")
     if isinstance(trade_start_index, bool) or not isinstance(trade_start_index, int):
         raise ValueError("trade_start_index debe ser un entero.")
-    if not 205 <= trade_start_index < len(data):
-        raise ValueError("trade_start_index debe reservar al menos 205 sesiones para inicializar los indicadores.")
+    if not INDICATOR_WARMUP_SESSIONS <= trade_start_index < len(data):
+        raise ValueError(
+            f"trade_start_index debe reservar al menos {INDICATOR_WARMUP_SESSIONS} sesiones "
+            "para estabilizar los indicadores, incluida la EMA 200."
+        )
 
     frame = data[["open", "close"]].copy()
     frame["open"] = pd.to_numeric(frame["open"], errors="coerce")
@@ -111,8 +117,11 @@ def backtest_long_usd(
         raise ValueError("El histórico contiene fechas duplicadas.")
     if not frame.index.is_monotonic_increasing:
         frame = frame.sort_index()
-    if len(frame) < 206:
-        raise ValueError("Histórico insuficiente: se requieren al menos 206 sesiones para inicializar indicadores y evaluar operaciones.")
+    if len(frame) < INDICATOR_WARMUP_SESSIONS + 1:
+        raise ValueError(
+            f"Histórico insuficiente: se requieren al menos {INDICATOR_WARMUP_SESSIONS + 1} "
+            "sesiones para estabilizar indicadores y evaluar operaciones."
+        )
 
     frame["score"] = technical_score(frame["close"])
     frame["decision"] = 0
@@ -219,7 +228,7 @@ def backtest_out_of_sample(
     data: pd.DataFrame,
     *,
     test_fraction: float = 0.25,
-    min_train_rows: int = 205,
+    min_train_rows: int = INDICATOR_WARMUP_SESSIONS,
     **backtest_kwargs,
 ) -> dict:
     """Evaluate fixed technical rules only on a chronological final holdout.
@@ -236,8 +245,13 @@ def backtest_out_of_sample(
         raise ValueError("test_fraction debe ser numérico.") from exc
     if not math.isfinite(fraction) or not 0.05 <= fraction <= 0.5:
         raise ValueError("test_fraction debe estar entre 0.05 y 0.50.")
-    if isinstance(min_train_rows, bool) or not isinstance(min_train_rows, int) or min_train_rows < 205:
-        raise ValueError("min_train_rows debe ser un entero de al menos 205.")
+    if (
+        isinstance(min_train_rows, bool) or not isinstance(min_train_rows, int)
+        or min_train_rows < INDICATOR_WARMUP_SESSIONS
+    ):
+        raise ValueError(
+            f"min_train_rows debe ser un entero de al menos {INDICATOR_WARMUP_SESSIONS}."
+        )
 
     ordered = data.sort_index()
     split_index = int(len(ordered) * (1.0 - fraction))
