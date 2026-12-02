@@ -7,6 +7,7 @@ es seguro continuar con el análisis.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -80,7 +81,7 @@ def validate_market_data(
     close = pd.to_numeric(frame["close"], errors="coerce")
     if close.isna().any():
         issues.append("El cierre contiene valores vacíos o no numéricos.")
-    elif not close.map(lambda value: __import__("math").isfinite(float(value))).all():
+    elif not close.map(lambda value: math.isfinite(float(value))).all():
         issues.append("El cierre contiene precios no finitos.")
     elif (close <= 0).any():
         issues.append("El cierre contiene precios iguales o inferiores a cero.")
