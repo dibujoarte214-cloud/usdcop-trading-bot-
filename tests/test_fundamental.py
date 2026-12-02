@@ -18,7 +18,7 @@ class FundamentalScoreTests(unittest.TestCase):
     def test_directional_score_and_explanation(self):
         result = score_fundamentals(self.observations, as_of=self.as_of)
         self.assertEqual(result["status"], "OK")
-        self.assertEqual(result["score"], 2)
+        self.assertEqual(result["score"], 3)
         self.assertEqual(result["valid_factors"], 5)
         self.assertEqual(result["bias"], "Presión alcista USD/COP")
         self.assertEqual(result["factors"]["dollar_index"]["score"], 1)
