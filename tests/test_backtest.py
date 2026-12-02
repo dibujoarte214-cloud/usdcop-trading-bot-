@@ -111,7 +111,7 @@ class BacktestTests(unittest.TestCase):
         self.assertTrue(all(
             trade["date"] >= self.data.index[1000] for trade in result["trades"]
         ))
-        self.assertEqual(result["start_date"], self.data.index[205].isoformat())
+        self.assertEqual(result["start_date"], self.data.index[1000].isoformat())
 
     def test_rejects_trade_start_before_indicator_warmup(self):
         for value in (1, 500, 999):
