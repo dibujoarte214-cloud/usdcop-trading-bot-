@@ -37,6 +37,32 @@ class SpotCalculatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             calculate_spot_round_trip(100000, 4000, 4100, sell_fixed_cop=-1)
 
+    def test_rejects_nan_and_infinite_inputs(self):
+        field_names = (
+            "cop_invested",
+            "buy_cop_per_usd",
+            "sell_cop_per_usd",
+            "buy_fee_pct",
+            "sell_fee_pct",
+            "buy_fixed_cop",
+            "sell_fixed_cop",
+        )
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            for field_name in field_names:
+                with self.subTest(value=invalid, field=field_name):
+                    arguments = {
+                        "cop_invested": 100000,
+                        "buy_cop_per_usd": 4000,
+                        "sell_cop_per_usd": 4100,
+                        "buy_fee_pct": 0,
+                        "sell_fee_pct": 0,
+                        "buy_fixed_cop": 0,
+                        "sell_fixed_cop": 0,
+                    }
+                    arguments[field_name] = invalid
+                    with self.assertRaises(ValueError):
+                        calculate_spot_round_trip(**arguments)
+
 
 if __name__ == "__main__":
     unittest.main()
