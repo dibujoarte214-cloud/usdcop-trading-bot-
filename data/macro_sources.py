@@ -261,6 +261,8 @@ def fetch_rate_differential(
         current_row = available.iloc[-1]
         previous_row = previous_window.iloc[-1]
         previous_date = previous_window.index[-1]
+        aligned_colombia_date = colombia.loc[:current_date].index.max()
+        aligned_us_date = fed_midpoint.loc[:current_date].index.max()
         current_spread = float(current_row["colombia"] - current_row["us"])
         previous_spread = float(previous_row["colombia"] - previous_row["us"])
 
@@ -272,9 +274,9 @@ def fetch_rate_differential(
             "max_age_days": 7,
             "components": {
                 "colombia_rate_pct": float(current_row["colombia"]),
-                "colombia_observed_at": latest_colombia.date().isoformat(),
+                "colombia_observed_at": aligned_colombia_date.date().isoformat(),
                 "us_target_midpoint_pct": float(current_row["us"]),
-                "us_observed_at": latest_us.date().isoformat(),
+                "us_observed_at": aligned_us_date.date().isoformat(),
                 "comparison_date": previous_date.date().isoformat(),
             },
         }
@@ -284,9 +286,9 @@ def fetch_rate_differential(
             "previous_spread_pp": previous_spread,
             "change_pp": current_spread - previous_spread,
             "colombia_rate_pct": float(current_row["colombia"]),
-            "colombia_observed_at": latest_colombia.date().isoformat(),
+            "colombia_observed_at": aligned_colombia_date.date().isoformat(),
             "us_target_midpoint_pct": float(current_row["us"]),
-            "us_observed_at": latest_us.date().isoformat(),
+            "us_observed_at": aligned_us_date.date().isoformat(),
             "comparison_date": previous_date.date().isoformat(),
             "source": observation["source"],
         }
