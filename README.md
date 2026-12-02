@@ -9,7 +9,7 @@ Panel experimental de análisis USD/COP, consulta de TRM oficial y simulación m
 - **Calidad y procedencia:** validaciones OHLC, antigüedad, duplicados y metadatos de origen.
 - **Técnicos:** EMA 20/50/200, RSI, MACD, ATR, Bollinger, volatilidad, soportes/resistencias y rupturas.
 - **Calculadora spot:** el usuario introduce precios de compra/venta y comisiones/cargos observados en su plataforma. Los precios deben reflejar el spread mostrado.
-- **Backtesting:** estrategia técnica exploratoria con decisión al cierre y ejecución simulada en la apertura siguiente; compara estrategia, comprar y mantener USD y mantener COP. Las curvas incorporan los costos de liquidación final. Incluye un holdout cronológico: el tramo anterior solo inicializa indicadores y las operaciones comienzan en la apertura de la primera sesión reservada para prueba.
+- **Backtesting:** estrategia técnica exploratoria con decisión al cierre y ejecución simulada en la apertura siguiente; compara estrategia, comprar y mantener USD y mantener COP. Las curvas incorporan los costos de liquidación final. Incluye un holdout cronológico: el tramo anterior solo inicializa indicadores y las operaciones comienzan en la apertura de la primera sesión reservada para prueba. Incluye validación walk-forward expansiva con cinco ventanas de prueba no solapadas, parámetros fijos y métricas por ventana; cada fold reinicia el capital y el retorno compuesto se etiqueta como agregación indicativa, no como cuenta continua.
 - **Motor fundamental base:** puntuación direccional explicable para dólar global, Brent, diferencial de tasas Colombia–EE. UU., prima de riesgo e inflación relativa. Exige fuente y fecha por observación, aplica límites de antigüedad según frecuencia y se abstiene cuando faltan factores.
 - **Conectores macro iniciales:** descarga `DTWEXBGS` (índice amplio ponderado del dólar, proxy y NO DXY de ICE) y `DCOILBRENTEU` (Brent spot) desde FRED. Obtiene la TPM diaria de BanRep (`DF_TPM`) y los límites inferior/superior del rango objetivo FOMC (`DFEDTARL`/`DFEDTARU`) desde FRED; calcula el diferencial usando el punto medio del rango Fed y lo compara con hace aproximadamente 30 días.
 - **Diferencial de inflación:** descubre el anexo mensual de índices empalmados del IPC nacional en la página oficial del DANE y obtiene el IPC-U total sin ajuste estacional de la API pública BLS (`CUUR0000SA0`). Calcula inflación interanual para ambos países en los mismos meses y compara el diferencial actual con el del mes anterior. Requiere dos meses comparables consecutivos y datos con antigüedad máxima de 60 días. La interfaz muestra ambas tasas, el diferencial, el periodo y las fuentes.
@@ -48,7 +48,7 @@ El primer comando ejecuta pruebas unitarias. El segundo comprueba conectividad y
 ## Próximas fases
 
 1. Conectar fuentes oficiales/primarias para cada factor fundamental y conservar fecha de publicación, frecuencia, rezago y procedencia.
-2. Ampliar el holdout actual a validación walk-forward con ventanas sucesivas, análisis de sensibilidad y costos de ejecución más realistas.
+2. Ampliar la validación walk-forward con análisis de sensibilidad a comisiones, umbrales y volatilidad, y costos de ejecución más realistas.
 3. Construir escenarios y gestión de riesgo sin prometer predicciones.
 4. Conectar las puertas de decisión al panel solo cuando existan adaptadores de datos y estimaciones de retorno/riesgo validadas.
 5. Documentar despliegue, monitoreo, fallos de proveedor y criterios de aceptación.
