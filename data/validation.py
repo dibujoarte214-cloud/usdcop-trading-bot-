@@ -61,10 +61,17 @@ def walk_forward_validation(
             trade_start_index=start,
         )
         test_rows = end - start
+        test_close = pd.to_numeric(ordered["close"].iloc[start:end], errors="coerce")
+        test_returns = test_close.pct_change().dropna()
+        realized_volatility = (
+            float(test_returns.std(ddof=1) * math.sqrt(252) * 100.0)
+            if len(test_returns) > 1 else float("nan")
+        )
         folds.append({
             "fold": fold_index + 1,
             "train_rows": start,
             "test_rows": test_rows,
+            "test_volatility_annualized_pct": realized_volatility,
             "train_end_date": ordered.index[start - 1].isoformat(),
             "test_start_date": ordered.index[start].isoformat(),
             "test_end_date": ordered.index[end - 1].isoformat(),
