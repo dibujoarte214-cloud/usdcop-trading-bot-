@@ -10,7 +10,8 @@ Panel experimental de análisis USD/COP, consulta de TRM oficial y simulación m
 - **Técnicos:** EMA 20/50/200, RSI, MACD, ATR, Bollinger, volatilidad, soportes/resistencias y rupturas.
 - **Calculadora spot:** el usuario introduce precios de compra/venta y comisiones/cargos observados en su plataforma. Los precios deben reflejar el spread mostrado.
 - **Backtesting:** estrategia técnica exploratoria con decisión al cierre y ejecución simulada en la apertura siguiente; compara estrategia, comprar y mantener USD y mantener COP. Las curvas incorporan los costos de liquidación final.
-- **Motor fundamental base:** puntuación direccional explicable para DXY, Brent, diferencial de tasas Colombia–EE. UU., prima de riesgo e inflación relativa. Exige fuente y fecha por observación, aplica límites de antigüedad según frecuencia y se abstiene cuando faltan factores. Aún no descarga automáticamente estas series ni genera por sí solo una señal de operación.
+- **Motor fundamental base:** puntuación direccional explicable para DXY, Brent, diferencial de tasas Colombia–EE. UU., prima de riesgo e inflación relativa. Exige fuente y fecha por observación, aplica límites de antigüedad según frecuencia y se abstiene cuando faltan factores. Aún no descarga automáticamente estas series.
+- **Puertas de decisión:** reglas conservadoras que solo permiten `COMPRAR_USD` si coinciden técnico y fundamentales, existe cotización ejecutable verificada y vigente, el retorno esperado ya descuenta costos y el riesgo estimado está dentro del límite. Si faltan datos o controles, devuelve `NO_OPERAR`; si los sesgos no coinciden, `ESPERAR`. Es un filtro, no un modelo predictivo.
 
 ## Instalación
 
@@ -43,7 +44,7 @@ El primer comando ejecuta pruebas unitarias. El segundo comprueba conectividad y
 1. Conectar fuentes oficiales/primarias para cada factor fundamental y conservar fecha de publicación, frecuencia, rezago y procedencia.
 2. Añadir pruebas out-of-sample, análisis de sensibilidad y costos de ejecución más realistas al backtest.
 3. Construir escenarios y gestión de riesgo sin prometer predicciones.
-4. Integrar fundamentales y técnicos en un panel explicable, con estados de datos insuficientes y sin señal.
+4. Conectar las puertas de decisión al panel solo cuando existan adaptadores de datos y estimaciones de retorno/riesgo validadas.
 5. Documentar despliegue, monitoreo, fallos de proveedor y criterios de aceptación.
 
 ## Seguridad de cambios
