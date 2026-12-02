@@ -11,6 +11,7 @@ from data.provenance import build_market_data_metadata
 from data.backtest import backtest_long_usd, backtest_out_of_sample
 from data.validation import walk_forward_validation
 from data.sensitivity import sensitivity_analysis
+from data.regime_analysis import summarize_volatility_regimes
 from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
@@ -506,6 +507,24 @@ with tabs[5]:
                 w4.metric("Ventanas que superan USD pasivo", f"{wf['strategy_outperformance_folds']} / {wf['n_splits']}")
                 st.dataframe(pd.DataFrame(wf["folds"]), use_container_width=True, hide_index=True)
                 st.caption(wf["warning"])
+
+                st.subheader("Comportamiento por régimen de volatilidad")
+                regime_summary = summarize_volatility_regimes(
+                    wf,
+                    low_volatility_max_pct=8.0,
+                    high_volatility_min_pct=15.0,
+                )
+                st.dataframe(
+                    pd.DataFrame(regime_summary["regimes"]),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+                st.caption(
+                    "Clasificación descriptiva fija: baja < 8%, media de 8% a < 15%, "
+                    "alta ≥ 15% de volatilidad anualizada realizada en cada ventana. "
+                    "Los umbrales son referencias iniciales, no parámetros calibrados."
+                )
+                st.warning(regime_summary["warning"])
 
                 st.divider()
                 st.subheader("Sensibilidad a comisiones y umbrales")
