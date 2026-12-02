@@ -15,6 +15,7 @@ from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
 from data.risk_gate import evaluate_trade_permission
+from data.quote_analysis import compare_executable_quotes
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
 st.title("USD/COP Intelligence")
@@ -162,6 +163,55 @@ with tabs[3]:
         st.write(f"**Observaciones recibidas:** {len(trm)}")
         st.write(f"**Periodo:** {trm.index.min().strftime('%d/%m/%Y')} a {latest_date.strftime('%d/%m/%Y')}")
         st.success("Consulta de la serie oficial completada.")
+
+        st.divider()
+        st.subheader("Comparar cotizaciones ejecutables con la TRM")
+        st.caption(
+            "Introduce manualmente los precios que ves en Littio en ese momento. "
+            "La TRM es una referencia diaria; esta comparación no descarga precios de Littio "
+            "ni garantiza que una cotización siga vigente."
+        )
+        quote_left, quote_right = st.columns(2)
+        with quote_left:
+            platform_buy_quote = st.number_input(
+                "Littio te vende 1 USD por (COP)", min_value=0.0, value=0.0,
+                step=1.0, key="trm_compare_buy_quote"
+            )
+        with quote_right:
+            platform_sell_quote = st.number_input(
+                "Littio te compra 1 USD por (COP)", min_value=0.0, value=0.0,
+                step=1.0, key="trm_compare_sell_quote"
+            )
+        if platform_buy_quote > 0 and platform_sell_quote > 0:
+            try:
+                quote_comparison = compare_executable_quotes(
+                    official_trm=float(latest_trm),
+                    platform_buy_cop_per_usd=platform_buy_quote,
+                    platform_sell_cop_per_usd=platform_sell_quote,
+                )
+                q1, q2, q3 = st.columns(3)
+                q1.metric(
+                    "Prima al comprar USD vs. TRM",
+                    f"{quote_comparison['buy_premium_vs_trm_pct']:+.2f}%",
+                )
+                q2.metric(
+                    "Precio de venta vs. TRM",
+                    f"{quote_comparison['sell_discount_vs_trm_pct']:+.2f}%",
+                )
+                q3.metric(
+                    "Spread compra/venta",
+                    f"${quote_comparison['platform_spread_cop']:,.2f} COP",
+                    f"{quote_comparison['platform_spread_pct_midpoint']:.2f}% del punto medio",
+                )
+                st.caption(
+                    "La prima compara el precio al que compras USD con la TRM. "
+                    "El descuento compara el precio al que vendes USD con la TRM. "
+                    "El spread se calcula sobre el punto medio de ambas cotizaciones."
+                )
+            except ValueError as quote_error:
+                st.error(f"No se pudo comparar la cotización: {quote_error}")
+        else:
+            st.info("Introduce ambos precios manuales para calcular prima, descuento y spread.")
     except (BanrepDataError, ValueError, OSError) as exc:
         st.error(f"No fue posible cargar la TRM oficial en este momento: {exc}")
         st.info("La consulta puede reintentarse con el botón «Actualizar datos». La serie de Yahoo se mantiene separada.")
