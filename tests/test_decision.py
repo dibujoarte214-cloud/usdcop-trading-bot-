@@ -25,7 +25,7 @@ class DecisionGateTests(unittest.TestCase):
         self.assertEqual(result["decision"], "COMPRAR_USD")
 
     def test_missing_verified_quote_blocks_buy(self):
-        result = self.evaluate(quote_confirmed_by_user=False)
+        result = self.evaluate(executable_quote_verified=False)
         self.assertEqual(result["decision"], "NO_OPERAR")
         self.assertTrue(any("cotización ejecutable" in x for x in result["reasons"]))
 
@@ -55,7 +55,7 @@ class ExitDecisionTests(unittest.TestCase):
             "technical_score": -4,
             "fundamental_result": {"status": "OK", "score": -3},
             "data_status": "OK",
-            "executable_quote_verified": True,
+            "quote_confirmed_by_user": True,
             "quote_age_hours": 0.2,
             "has_usd_position": True,
         }
@@ -73,7 +73,7 @@ class ExitDecisionTests(unittest.TestCase):
         self.assertEqual(self.evaluate(fundamental_result={"status": "OK", "score": 1})["decision"], "ESPERAR")
 
     def test_missing_or_stale_quote_blocks_exit_advice(self):
-        self.assertEqual(self.evaluate(executable_quote_verified=False)["decision"], "NO_OPERAR")
+        self.assertEqual(self.evaluate(quote_confirmed_by_user=False)["decision"], "NO_OPERAR")
         self.assertEqual(self.evaluate(quote_age_hours=2)["decision"], "NO_OPERAR")
 
     def test_insufficient_fundamentals_blocks_exit_advice(self):
