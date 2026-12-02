@@ -84,9 +84,9 @@ class MacroFetchTests(unittest.TestCase):
 
     def test_multi_series_fred_parser_aligns_values_to_dates(self):
         csv = (
-            "observation_date,UPPER,LOWER\\n"
-            "2026-11-27,4.00,3.75\\n"
-            "2026-11-30,4.00,3.75\\n"
+            "observation_date,UPPER,LOWER\n"
+            "2026-11-27,4.00,3.75\n"
+            "2026-11-30,4.00,3.75\n"
         )
         result = parse_fred_multiple_csv(csv, ("UPPER", "LOWER"))
         self.assertEqual(result.index[-1].date(), date(2026, 11, 30))
