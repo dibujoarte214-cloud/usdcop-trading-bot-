@@ -1,6 +1,6 @@
 import unittest
 
-from data.calculator import calculate_spot_round_trip, required_sell_price_for_target_return
+from data.calculator import (\n    calculate_spot_round_trip,\n    calculate_usd_position_exit,\n    required_sell_price_for_target_return,\n)
 
 
 class SpotCalculatorTests(unittest.TestCase):
@@ -82,6 +82,41 @@ class SpotCalculatorTests(unittest.TestCase):
             required_sell_price_for_target_return(100000, 4000, 5, sell_fee_pct=100)
         with self.assertRaises(ValueError):
             required_sell_price_for_target_return(100000, 4000, 5, buy_fixed_cop=100000)
+
+
+class ExistingUsdPositionExitTests(unittest.TestCase):
+    def test_exit_calculates_net_profit_and_break_even(self):
+        result = calculate_usd_position_exit(
+            usd_quantity=100, average_entry_price_cop=4000,
+            current_sell_quote_cop=4200, sell_fee_pct=1, sell_fixed_cop=500,
+        )
+        self.assertAlmostEqual(result["cost_basis_cop"], 400000)
+        self.assertAlmostEqual(result["gross_sale_cop"], 420000)
+        self.assertAlmostEqual(result["net_proceeds_cop"], 415300)
+        self.assertAlmostEqual(result["net_pnl_cop"], 15300)
+        self.assertAlmostEqual(result["net_return_pct"], 3.825)
+        self.assertAlmostEqual(
+            result["break_even_sell_price"],
+            (400000 + 500) / (100 * 0.99),
+        )
+
+    def test_exit_can_show_loss_without_hiding_it(self):
+        result = calculate_usd_position_exit(10, 4200, 4000)
+        self.assertLess(result["net_pnl_cop"], 0)
+        self.assertLess(result["net_return_pct"], 0)
+
+    def test_exit_rejects_invalid_values(self):
+        invalid_cases = [
+            {"usd_quantity": 0, "average_entry_price_cop": 4000, "current_sell_quote_cop": 4100},
+            {"usd_quantity": 1, "average_entry_price_cop": -1, "current_sell_quote_cop": 4100},
+            {"usd_quantity": 1, "average_entry_price_cop": 4000, "current_sell_quote_cop": 4100, "sell_fee_pct": 100},
+            {"usd_quantity": 1, "average_entry_price_cop": 4000, "current_sell_quote_cop": 4100, "sell_fixed_cop": -1},
+            {"usd_quantity": float("nan"), "average_entry_price_cop": 4000, "current_sell_quote_cop": 4100},
+        ]
+        for arguments in invalid_cases:
+            with self.subTest(arguments=arguments):
+                with self.assertRaises(ValueError):
+                    calculate_usd_position_exit(**arguments)
 
 
 if __name__ == "__main__":
