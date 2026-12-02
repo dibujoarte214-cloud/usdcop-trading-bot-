@@ -34,8 +34,11 @@ def sensitivity_analysis(
             not isinstance(pair, tuple) or len(pair) != 2
             or any(isinstance(value, bool) or not isinstance(value, int) for value in pair)
             or any(value < -5 or value > 5 for value in pair)
+            or pair[0] <= pair[1]
         ):
-            raise ValueError("Cada par de umbrales debe contener dos enteros entre -5 y 5.")
+            raise ValueError(
+                "Cada par debe tener entrada mayor que salida y ambos umbrales entre -5 y 5."
+            )
 
     rows = []
     for fee, (entry, exit_) in product(fee_scenarios, threshold_pairs):
