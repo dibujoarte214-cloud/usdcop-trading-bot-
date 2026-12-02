@@ -9,7 +9,8 @@ Panel experimental de análisis USD/COP, consulta de TRM oficial y simulación m
 - **Calidad y procedencia:** validaciones OHLC, antigüedad, duplicados y metadatos de origen.
 - **Técnicos:** EMA 20/50/200, RSI, MACD, ATR, Bollinger, volatilidad, soportes/resistencias y rupturas.
 - **Calculadora spot:** el usuario introduce precios de compra/venta y comisiones/cargos observados en su plataforma. Los precios deben reflejar el spread mostrado.
-- **Backtesting:** estrategia técnica exploratoria con decisión al cierre y ejecución simulada en la apertura siguiente; compara estrategia, comprar y mantener USD y mantener COP.
+- **Backtesting:** estrategia técnica exploratoria con decisión al cierre y ejecución simulada en la apertura siguiente; compara estrategia, comprar y mantener USD y mantener COP. Las curvas incorporan los costos de liquidación final.
+- **Motor fundamental base:** puntuación direccional explicable para DXY, Brent, diferencial de tasas Colombia–EE. UU., prima de riesgo e inflación relativa. Exige fuente y fecha por observación, aplica límites de antigüedad según frecuencia y se abstiene cuando faltan factores. Aún no descarga automáticamente estas series ni genera por sí solo una señal de operación.
 
 ## Instalación
 
@@ -39,8 +40,8 @@ El primer comando ejecuta pruebas unitarias. El segundo comprueba conectividad y
 
 ## Próximas fases
 
-1. Robustecer pruebas de backtesting: liquidación, drawdown, faltantes y sesgos temporales.
-2. Diseñar un módulo fundamental con fuentes oficiales/primarias, fecha de publicación, frecuencia, rezago y procedencia.
+1. Conectar fuentes oficiales/primarias para cada factor fundamental y conservar fecha de publicación, frecuencia, rezago y procedencia.
+2. Añadir pruebas out-of-sample, análisis de sensibilidad y costos de ejecución más realistas al backtest.
 3. Construir escenarios y gestión de riesgo sin prometer predicciones.
 4. Integrar fundamentales y técnicos en un panel explicable, con estados de datos insuficientes y sin señal.
 5. Documentar despliegue, monitoreo, fallos de proveedor y criterios de aceptación.
