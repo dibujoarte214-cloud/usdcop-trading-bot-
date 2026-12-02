@@ -17,16 +17,23 @@ def assess_manual_quote_context(
     max_volatility_pct: float = 25.0,
 ) -> dict:
     """Flag stale/wide/high-volatility scenarios without granting permission."""
-    limits = {
+    raw_limits = {
         "max_quote_age_minutes": max_quote_age_minutes,
         "max_spread_pct": max_spread_pct,
         "max_volatility_pct": max_volatility_pct,
     }
-    for name, value in limits.items():
-        if not math.isfinite(float(value)) or value < 0:
+    limits: dict[str, float] = {}
+    for name, value in raw_limits.items():
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"El límite {name} debe ser numérico.") from exc
+        if not math.isfinite(number) or number < 0:
             raise ValueError(f"El límite {name} debe ser finito y no negativo.")
+        limits[name] = number
 
     flags: list[str] = []
+    normalized: dict[str, float | None] = {}
     for name, value in (
         ("quote_age_minutes", quote_age_minutes),
         ("spread_pct", spread_pct),
@@ -34,6 +41,7 @@ def assess_manual_quote_context(
     ):
         if value is None:
             flags.append(f"{name.upper()}_UNAVAILABLE")
+            normalized[name] = None
             continue
         try:
             number = float(value)
@@ -41,12 +49,13 @@ def assess_manual_quote_context(
             raise ValueError(f"{name} debe ser numérico.") from exc
         if not math.isfinite(number) or number < 0:
             raise ValueError(f"{name} debe ser finito y no negativo.")
+        normalized[name] = number
 
-    if quote_age_minutes is not None and quote_age_minutes > max_quote_age_minutes:
+    if normalized["quote_age_minutes"] is not None and normalized["quote_age_minutes"] > limits["max_quote_age_minutes"]:
         flags.append("MANUAL_QUOTE_OLD")
-    if spread_pct is not None and spread_pct > max_spread_pct:
+    if normalized["spread_pct"] is not None and normalized["spread_pct"] > limits["max_spread_pct"]:
         flags.append("SPREAD_ABOVE_REFERENCE_LIMIT")
-    if volatility_pct is not None and volatility_pct > max_volatility_pct:
+    if normalized["volatility_pct"] is not None and normalized["volatility_pct"] > limits["max_volatility_pct"]:
         flags.append("VOLATILITY_ABOVE_REFERENCE_LIMIT")
 
     return {
