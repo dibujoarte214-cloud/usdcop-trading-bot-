@@ -6,6 +6,7 @@ No modela liquidez, deslizamiento intradía ni disponibilidad real de Littio.
 from __future__ import annotations
 
 import math
+
 import pandas as pd
 
 
@@ -49,30 +50,57 @@ def backtest_long_usd(
 
     The close at day t creates the decision; the next available day's open
     executes it. Strategy is long USD or in COP, never short or leveraged.
+    Invalid price rows and duplicate timestamps are rejected, not silently
+    discarded, to avoid creating artificial adjacent sessions in the test.
     """
     if data is None or data.empty or not {"open", "close"}.issubset(data.columns):
         raise ValueError("Se requiere histórico no vacío con columnas open y close.")
-    numeric_inputs = [initial_cop, buy_fee_pct, sell_fee_pct, buy_fixed_cop, sell_fixed_cop]
-    if not all(math.isfinite(float(value)) for value in numeric_inputs):
-        raise ValueError("Capital y costes deben ser números finitos.")
-    if initial_cop <= 0 or min(buy_fee_pct, sell_fee_pct, buy_fixed_cop, sell_fixed_cop) < 0:
-        raise ValueError("Capital y costes deben ser válidos y no negativos.")
+
+    numeric_inputs = {
+        "capital": initial_cop,
+        "comisión de compra": buy_fee_pct,
+        "comisión de venta": sell_fee_pct,
+        "cargo fijo de compra": buy_fixed_cop,
+        "cargo fijo de venta": sell_fixed_cop,
+    }
+    for label, value in numeric_inputs.items():
+        try:
+            valid = math.isfinite(float(value))
+        except (TypeError, ValueError, OverflowError):
+            valid = False
+        if not valid:
+            raise ValueError(f"El valor de {label} debe ser finito.")
+        if value < 0:
+            raise ValueError(f"El valor de {label} no puede ser negativo.")
+    if initial_cop <= 0:
+        raise ValueError("El capital debe ser mayor que cero.")
     if buy_fixed_cop >= initial_cop:
         raise ValueError("El cargo fijo de compra debe ser inferior al capital.")
     if buy_fee_pct >= 100 or sell_fee_pct >= 100:
         raise ValueError("Las comisiones porcentuales deben ser inferiores al 100%.")
+    if isinstance(entry_score, bool) or isinstance(exit_score, bool):
+        raise ValueError("Los umbrales de señal deben ser enteros.")
+    if not isinstance(entry_score, int) or not isinstance(exit_score, int):
+        raise ValueError("Los umbrales de señal deben ser enteros.")
+    if not -5 <= entry_score <= 5 or not -5 <= exit_score <= 5:
+        raise ValueError("Los umbrales deben estar entre -5 y 5.")
+
     frame = data[["open", "close"]].copy()
     frame["open"] = pd.to_numeric(frame["open"], errors="coerce")
     frame["close"] = pd.to_numeric(frame["close"], errors="coerce")
-    frame = frame.dropna().sort_index()
-    if len(frame) < 205:
-        raise ValueError("Histórico insuficiente: se requieren al menos 205 sesiones.")
+    if frame[["open", "close"]].isna().any().any():
+        raise ValueError("El histórico contiene precios ausentes o no numéricos.")
     if not frame[["open", "close"]].apply(lambda column: column.map(math.isfinite)).all().all():
         raise ValueError("El histórico contiene precios no finitos.")
     if (frame[["open", "close"]] <= 0).any().any():
         raise ValueError("El histórico contiene precios no positivos.")
     if frame.index.has_duplicates:
         raise ValueError("El histórico contiene fechas duplicadas.")
+    if not frame.index.is_monotonic_increasing:
+        frame = frame.sort_index()
+    if len(frame) < 205:
+        raise ValueError("Histórico insuficiente: se requieren al menos 205 sesiones.")
+
     frame["score"] = technical_score(frame["close"])
     frame["decision"] = 0
     frame.loc[frame["score"] >= entry_score, "decision"] = 1
@@ -98,15 +126,16 @@ def backtest_long_usd(
             trades.append({"date": frame.index[i], "side": "SELL", "price": price})
         close_price = float(frame.iloc[i]["close"])
         equity_values.append(cash + usd * close_price)
+
     equity = pd.Series(equity_values, index=frame.index, dtype=float)
-    equity_peak = equity.cummax()
-    drawdown = (equity / equity_peak - 1.0) * 100.0
+    drawdown = (equity / equity.cummax() - 1.0) * 100.0
     final_price = float(frame.iloc[-1]["close"])
     strategy_value = cash + usd * final_price
     final_gross_proceeds = usd * final_price * (1 - sell_fee_pct / 100)
     if in_usd and final_gross_proceeds < sell_fixed_cop:
         raise ValueError("El cargo fijo de venta supera el producto de la liquidación final.")
     strategy_liquidation = final_gross_proceeds - sell_fixed_cop if in_usd else cash
+
     first_execution_price = float(frame.iloc[1]["open"])
     held_usd = ((initial_cop - buy_fixed_cop) / first_execution_price) * (1 - buy_fee_pct / 100)
     buy_hold_gross = held_usd * final_price * (1 - sell_fee_pct / 100)
