@@ -80,6 +80,8 @@ def validate_market_data(
     close = pd.to_numeric(frame["close"], errors="coerce")
     if close.isna().any():
         issues.append("El cierre contiene valores vacíos o no numéricos.")
+    elif not close.map(lambda value: __import__("math").isfinite(float(value))).all():
+        issues.append("El cierre contiene precios no finitos.")
     elif (close <= 0).any():
         issues.append("El cierre contiene precios iguales o inferiores a cero.")
 
@@ -88,6 +90,8 @@ def validate_market_data(
         values = frame[list(ohlc)].apply(pd.to_numeric, errors="coerce")
         if values.isna().any().any():
             issues.append("Hay valores OHLC vacíos o no numéricos.")
+        elif not values.apply(lambda column: column.map(lambda value: __import__("math").isfinite(float(value)))).all().all():
+            issues.append("Hay valores OHLC no finitos.")
         else:
             invalid = (
                 (values["high"] < values[["open", "low", "close"]].max(axis=1))
