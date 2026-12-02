@@ -68,14 +68,18 @@ def fetch_trm_history(
 
     dates = pd.to_datetime(frame[date_column], errors="coerce")
     values = pd.to_numeric(frame[value_column], errors="coerce")
-    result = pd.DataFrame({"close": values.to_numpy()}, index=dates)
-    result = result.loc[~result.index.isna()].sort_index()
+    if dates.isna().any():
+        raise BanrepDataError("La serie TRM contiene fechas inválidas.")
+    if dates.duplicated().any():
+        raise BanrepDataError("La serie TRM contiene fechas duplicadas; no se eliminarán silenciosamente.")
+    if values.isna().any() or not values.map(lambda value: pd.notna(value) and float(value) > 0).all():
+        raise BanrepDataError("La serie TRM contiene valores vacíos o no positivos.")
+    result = pd.DataFrame({"close": values.to_numpy()}, index=dates).sort_index()
     result = result.loc[(result.index.date >= start) & (result.index.date <= end)]
     result.index.name = "date"
-    result = result[~result.index.duplicated(keep="last")]
 
-    if result.empty or result["close"].isna().any() or (result["close"] <= 0).any():
-        raise BanrepDataError("La serie TRM recibida está vacía o contiene valores inválidos.")
+    if result.empty:
+        raise BanrepDataError("La serie TRM recibida está vacía para el rango solicitado.")
 
     result.attrs.update(
         {
