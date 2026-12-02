@@ -17,7 +17,6 @@ from data.regime_analysis import summarize_volatility_regimes
 from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
-from data.risk_gate import evaluate_trade_permission
 from data.calculator import calculate_spot_round_trip, calculate_usd_position_exit, required_sell_price_for_target_return
 from data.quote_analysis import compare_executable_quotes
 from data.decision import evaluate_exit_decision
@@ -25,7 +24,7 @@ from data.manual_quote_check import assess_manual_quote_context
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
 st.title("USD/COP Intelligence")
-st.caption("Analista de mercado + calculadora de compra/venta al contado en Littio. No ejecuta operaciones.")
+st.caption("Asistente de decisión USD/COP: analiza cuándo COMPRAR, ESPERAR o VENDER. Tú decides y ejecutas; la aplicación nunca realiza operaciones.")
 
 @st.cache_data(ttl=900)
 def get_data():
@@ -135,20 +134,13 @@ else:
         st.caption("Puntuación heurística; no representa una probabilidad estadística de acierto ni demuestra una ventaja después de costos.")
 
         st.divider()
-        st.subheader("Control preventivo de riesgo — autorización informativa")
-        risk_decision = evaluate_trade_permission(
-            data_status=quality_report.status,
-            volatility_pct=float(last.volatility20_pct) if pd.notna(last.volatility20_pct) else None,
-            has_executable_quote=False,
-            manual_confirmation=False,
+        st.subheader("Límites de la señal técnica")
+        st.info(
+            "El sesgo técnico es una pieza del análisis, no una orden ni una recomendación "
+            "suficiente por sí sola. La decisión final debe combinar histórico fiable, "
+            "fundamentales vigentes, cotizaciones actuales de Littio y resultados fuera de muestra."
         )
-        st.error("NO OPERAR — faltan cotización ejecutable verificada y confirmación manual.")
-        st.write("**Motivos del bloqueo:**")
-        for reason in risk_decision["reasons"]:
-            st.write(f"- {reason}")
-        st.caption(risk_decision["warning"])
         st.caption(
-            "El control usa el estado de calidad del histórico y la volatilidad calculada. "
             "COP=X es una referencia secundaria; no se interpreta como precio disponible en Littio."
         )
     with tabs[1]:
@@ -802,7 +794,7 @@ else:
         st.info("ESPERAR: no hay confirmación bajista conjunta para vender los USD que indicas tener.")
         for reason in exit_advice["reasons"]:
             st.write(f"- {reason}")
-    st.subheader("¿Comprar dólares ahora?")
-    st.warning("NO OPERAR por ahora: todavía no existe una estimación prospectiva validada de retorno neto y riesgo de caída. El resultado de una compra y venta inmediata solo mide spread y comisiones; no predice rentabilidad futura.")
+    st.subheader("¿Es buen momento para comprar dólares?")
+    st.warning("ESPERAR — el sistema todavía no dispone de una estimación prospectiva validada de retorno neto y riesgo de caída. No sería responsable recomendar COMPRAR basándose solo en indicadores históricos. El resultado de una compra y venta inmediata mide spread y comisiones; no predice rentabilidad futura.")
 
 st.caption("Prototipo v3 · Solo análisis y simulación. No ejecuta operaciones, no se conecta a Littio y no es asesoría financiera.")
