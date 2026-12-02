@@ -10,6 +10,7 @@ from data.macro_sources import (
     fetch_macro_observations,
     parse_fred_csv,
     parse_banrep_tpm_csv,
+    parse_fred_multiple_csv,
     fetch_rate_differential,
 )
 
@@ -80,6 +81,17 @@ class MacroFetchTests(unittest.TestCase):
     def test_validates_lookback(self):
         with self.assertRaises(ValueError):
             fetch_macro_observations(lookback_days=1)
+
+    def test_multi_series_fred_parser_aligns_values_to_dates(self):
+        csv = (
+            "observation_date,UPPER,LOWER\\n"
+            "2026-11-27,4.00,3.75\\n"
+            "2026-11-30,4.00,3.75\\n"
+        )
+        result = parse_fred_multiple_csv(csv, ("UPPER", "LOWER"))
+        self.assertEqual(result.index[-1].date(), date(2026, 11, 30))
+        self.assertEqual(float(result.iloc[-1]["UPPER"]), 4.00)
+        self.assertEqual(float(result.iloc[-1]["LOWER"]), 3.75)
 
     def test_banrep_tpm_parser_selects_daily_policy_rate(self):
         csv = (
