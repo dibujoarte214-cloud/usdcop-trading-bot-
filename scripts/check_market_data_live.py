@@ -23,13 +23,14 @@ from data.quality import validate_market_data
 
 
 def main() -> int:
-    print("Descargando COP=X: period=10y, interval=1d ...", flush=True)
+    print("Descargando COP=X: period=10y, interval=1d, repair=True ...", flush=True)
     try:
         downloaded = yf.download(
             "COP=X",
             period="10y",
             interval="1d",
             auto_adjust=True,
+            repair=True,
             progress=False,
             group_by="column",
             threads=False,
@@ -46,6 +47,7 @@ def main() -> int:
         max_gap_days=7,
         min_rows=1000,
     )
+    print("Reparación automática de Yahoo Finance activada (yfinance repair=True).")
     print(f"Filas recibidas: {len(history)}")
     if history.empty:
         print("Primera/última fecha: no disponible")
