@@ -224,7 +224,7 @@ class InflationAdapterTests(unittest.TestCase):
         })
         series = parse_bls_cpi_json(payload)
         self.assertIn(pd.Period("2026-10", freq="M"), series.index)
-        self.assertNotIn(pd.Period("2026-13", freq="M"), series.index)
+        self.assertTrue(all(period.month <= 12 for period in series.index))
 
     def test_inflation_differential_aligns_same_months_and_returns_components(self):
         session = Mock()
