@@ -15,6 +15,7 @@ from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
 from data.risk_gate import evaluate_trade_permission
+from data.calculator import calculate_spot_round_trip
 from data.quote_analysis import compare_executable_quotes
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
@@ -289,8 +290,6 @@ with tabs[3]:
         st.info("La consulta puede reintentarse con el botón «Actualizar datos». La serie de Yahoo se mantiene separada.")
 
 with tabs[4]:
-    from data.calculator import calculate_spot_round_trip
-
     st.subheader("Compra y venta al contado en Littio")
     st.write("Introduce los precios y cargos que ves en Littio. La aplicación no accede a tu cuenta ni presupone sus comisiones.")
     st.caption("El precio de compra y el de venta ya incorporan el spread que te muestra Littio; no lo restes por segunda vez.")
