@@ -520,7 +520,7 @@ with tabs[5]:
                 wf = walk_forward_validation(
                     bt_data,
                     n_splits=5,
-                    min_train_rows=205,
+                    min_train_rows=1000,
                     initial_cop=bt_capital,
                     buy_fee_pct=bt_buy_fee,
                     sell_fee_pct=bt_sell_fee,
@@ -570,7 +570,7 @@ with tabs[5]:
                     slippage_scenarios=(0.0, 0.1, 0.25),
                     threshold_pairs=((2, -2), (3, -3), (4, -4)),
                     n_splits=5,
-                    min_train_rows=205,
+                    min_train_rows=1000,
                     initial_cop=bt_capital,
                     buy_fixed_cop=bt_buy_fixed,
                     sell_fixed_cop=bt_sell_fixed,
