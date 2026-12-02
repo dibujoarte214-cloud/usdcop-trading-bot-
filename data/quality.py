@@ -40,7 +40,7 @@ def validate_market_data(
     """Validate a daily OHLC/close series without modifying the input.
 
     Blocking issues:
-    - Empty data or missing/non-numeric/non-positive close prices.
+    - Empty data or missing/non-numeric/non-positive OHLC prices.
     - Duplicate timestamps.
     - Invalid OHLC relationships when all OHLC columns are available.
 
@@ -56,10 +56,12 @@ def validate_market_data(
 
     frame = data.copy()
     frame.columns = [str(column).lower() for column in frame.columns]
-    if "close" not in frame.columns:
+    required_ohlc = {"open", "high", "low", "close"}
+    missing_ohlc = sorted(required_ohlc - set(frame.columns))
+    if missing_ohlc:
         return DataQualityReport(
             status="REJECTED",
-            issues=["Falta la columna obligatoria 'close'."],
+            issues=["Faltan columnas OHLC obligatorias: " + ", ".join(missing_ohlc) + "."],
             rows=len(frame),
         )
 
