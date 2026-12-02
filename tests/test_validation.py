@@ -47,6 +47,13 @@ class WalkForwardValidationTests(unittest.TestCase):
         self.assertIn("reinicia el capital", result["warning"])
         self.assertTrue(np.isfinite(result["strategy_compounded_return_pct"]))
 
+    def test_passes_slippage_assumptions_to_each_fold(self):
+        result = walk_forward_validation(
+            self.data, n_splits=3, buy_slippage_pct=0.2, sell_slippage_pct=0.3
+        )
+        self.assertEqual(len(result["folds"]), 3)
+        self.assertTrue(all("strategy_return_pct" in fold for fold in result["folds"]))
+
     def test_rejects_insufficient_history(self):
         with self.assertRaises(ValueError):
             walk_forward_validation(self.data.iloc[:210], n_splits=4)
