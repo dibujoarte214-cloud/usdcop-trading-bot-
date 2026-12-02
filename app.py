@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from data.banrep import BanrepDataError, fetch_trm_history
 from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
-from data.backtest import backtest_long_usd
+from data.backtest import backtest_long_usd, backtest_out_of_sample
 from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
@@ -226,6 +226,62 @@ with tabs[5]:
             else:
                 st.info("La estrategia no encontró operaciones con estos umbrales.")
             st.caption(result["warning"])
+
+            st.divider()
+            st.subheader("Validación fuera de muestra — holdout cronológico")
+            st.caption(
+                "Se reservan las últimas sesiones como prueba. El tramo anterior solo calienta "
+                "los indicadores; no se permite abrir posiciones antes del holdout. Los umbrales "
+                "se mantienen fijos y no se optimizan usando el periodo de prueba."
+            )
+            try:
+                oos = backtest_out_of_sample(
+                    bt_data,
+                    test_fraction=0.20,
+                    min_train_rows=205,
+                    initial_cop=bt_capital,
+                    buy_fee_pct=bt_buy_fee,
+                    sell_fee_pct=bt_sell_fee,
+                    buy_fixed_cop=bt_buy_fixed,
+                    sell_fixed_cop=bt_sell_fixed,
+                    entry_score=bt_entry,
+                    exit_score=bt_exit,
+                )
+                oos_result = oos["result"]
+                st.caption(
+                    f"Entrenamiento/precarga: {oos['train_start_date'][:10]} a "
+                    f"{oos['train_end_date'][:10]} ({oos['train_rows']} sesiones). "
+                    f"Prueba: {oos['test_start_date'][:10]} a {oos['test_end_date'][:10]} "
+                    f"({oos['test_rows']} sesiones)."
+                )
+                o1, o2, o3 = st.columns(3)
+                o1.metric(
+                    "Estrategia — prueba",
+                    f"${oos_result['strategy_final_cop']:,.0f} COP",
+                    f"{oos_result['strategy_return_pct']:+.2f}%",
+                )
+                o2.metric(
+                    "Comprar y mantener — prueba",
+                    f"${oos_result['buy_hold_final_cop']:,.0f} COP",
+                    f"{oos_result['buy_hold_return_pct']:+.2f}%",
+                )
+                o3.metric(
+                    "No operar — prueba",
+                    f"${oos_result['no_trade_final_cop']:,.0f} COP",
+                    "0.00%",
+                )
+                st.write(
+                    f"Caída máxima estrategia: {oos_result['strategy_max_drawdown_pct']:.2f}% · "
+                    f"Operaciones en prueba: {oos_result['transaction_count']}"
+                )
+                st.caption(oos["warning"])
+                st.warning(
+                    "Un único holdout no demuestra robustez estadística. Hace falta repetir "
+                    "la evaluación en ventanas temporales sucesivas y con datos/costos más realistas."
+                )
+            except ValueError as oos_error:
+                st.info(f"No hay suficiente histórico para la prueba fuera de muestra: {oos_error}")
+
             if result["strategy_return_pct"] <= result["buy_hold_return_pct"] and result["strategy_return_pct"] <= 0:
                 st.warning("En este periodo y con estos costos, la estrategia no superó comprar y mantener ni conservar COP. No hay ventaja histórica demostrada.")
             elif result["strategy_return_pct"] <= result["buy_hold_return_pct"]:
