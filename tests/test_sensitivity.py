@@ -16,6 +16,7 @@ class SensitivityAnalysisTests(unittest.TestCase):
         result = sensitivity_analysis(
             self.data,
             fee_scenarios=(0.0, 0.5),
+            slippage_scenarios=(0.0,),
             threshold_pairs=((2, -2), (3, -3)),
             n_splits=3,
         )
@@ -27,6 +28,7 @@ class SensitivityAnalysisTests(unittest.TestCase):
         result = sensitivity_analysis(
             self.data,
             fee_scenarios=(0.0, 1.0),
+            slippage_scenarios=(0.0,),
             threshold_pairs=((3, -3),),
             n_splits=3,
         )
@@ -36,6 +38,20 @@ class SensitivityAnalysisTests(unittest.TestCase):
             rows[0]["buy_hold_compounded_return_pct"],
         )
 
+    def test_slippage_scenarios_expand_grid_and_are_reported(self):
+        result = sensitivity_analysis(
+            self.data,
+            fee_scenarios=(0.0,),
+            slippage_scenarios=(0.0, 0.25),
+            threshold_pairs=((3, -3),),
+            n_splits=3,
+        )
+        self.assertEqual(result["scenario_count"], 2)
+        self.assertEqual(
+            sorted(row["buy_slippage_pct"] for row in result["scenarios"]),
+            [0.0, 0.25],
+        )
+
     def test_rejects_invalid_fee_and_thresholds(self):
         with self.assertRaises(ValueError):
             sensitivity_analysis(self.data, fee_scenarios=(-0.1,))
@@ -43,6 +59,8 @@ class SensitivityAnalysisTests(unittest.TestCase):
             sensitivity_analysis(self.data, threshold_pairs=((6, -3),))
         with self.assertRaises(ValueError):
             sensitivity_analysis(self.data, threshold_pairs=((1, 2),))
+        with self.assertRaises(ValueError):
+            sensitivity_analysis(self.data, slippage_scenarios=(100.0,))
 
 
 if __name__ == "__main__":
