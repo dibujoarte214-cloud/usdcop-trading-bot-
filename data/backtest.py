@@ -85,6 +85,8 @@ def backtest_long_usd(
         raise ValueError("Los umbrales de señal deben ser enteros.")
     if not -5 <= entry_score <= 5 or not -5 <= exit_score <= 5:
         raise ValueError("Los umbrales deben estar entre -5 y 5.")
+    if entry_score <= exit_score:
+        raise ValueError("El umbral de entrada debe ser mayor que el umbral de salida para evitar señales solapadas.")
     if isinstance(trade_start_index, bool) or not isinstance(trade_start_index, int):
         raise ValueError("trade_start_index debe ser un entero.")
     if not 1 <= trade_start_index < len(data):
