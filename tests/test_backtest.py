@@ -44,6 +44,24 @@ class BacktestTests(unittest.TestCase):
         self.assertAlmostEqual(slipped["buy_slippage_pct"], 0.5)
         self.assertAlmostEqual(slipped["sell_slippage_pct"], 0.5)
 
+    def test_daily_equity_curves_reflect_net_liquidation_friction(self):
+        reference = backtest_long_usd(
+            self.data, entry_score=1, exit_score=-5
+        )
+        stressed = backtest_long_usd(
+            self.data, entry_score=1, exit_score=-5,
+            buy_slippage_pct=0.2, sell_slippage_pct=0.3,
+            sell_fee_pct=0.2, sell_fixed_cop=100,
+        )
+        self.assertLess(
+            stressed["equity_curve"].iloc[-2],
+            reference["equity_curve"].iloc[-2],
+        )
+        self.assertLess(
+            stressed["buy_hold_equity_curve"].iloc[-2],
+            reference["buy_hold_equity_curve"].iloc[-2],
+        )
+
     def test_trade_log_exposes_reference_and_execution_prices(self):
         result = backtest_long_usd(
             self.data, entry_score=1, exit_score=-5, buy_slippage_pct=1.0
