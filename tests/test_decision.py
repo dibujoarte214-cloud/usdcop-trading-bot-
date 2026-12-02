@@ -23,7 +23,7 @@ class DecisionGateTests(unittest.TestCase):
     def test_buy_stays_disabled_even_when_scores_and_supplied_estimates_look_positive(self):
         result = self.evaluate()
         self.assertEqual(result["decision"], "ESPERAR")
-        self.assertTrue(any("validado fuera de muestra" in reason for reason in result["reasons"]))
+        self.assertTrue(any("validar fuera de muestra" in reason for reason in result["reasons"]))
 
     def test_missing_verified_quote_blocks_buy(self):
         result = self.evaluate(executable_quote_verified=False)
