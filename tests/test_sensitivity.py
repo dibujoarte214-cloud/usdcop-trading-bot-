@@ -41,6 +41,8 @@ class SensitivityAnalysisTests(unittest.TestCase):
             sensitivity_analysis(self.data, fee_scenarios=(-0.1,))
         with self.assertRaises(ValueError):
             sensitivity_analysis(self.data, threshold_pairs=((6, -3),))
+        with self.assertRaises(ValueError):
+            sensitivity_analysis(self.data, threshold_pairs=((1, 2),))
 
 
 if __name__ == "__main__":
