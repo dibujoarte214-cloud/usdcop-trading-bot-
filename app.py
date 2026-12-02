@@ -608,6 +608,20 @@ with tabs[5]:
                         for scenario in forward["scenarios"]
                     ]
                     st.dataframe(pd.DataFrame(forward_rows), use_container_width=True, hide_index=True)
+                    st.markdown("**Resultados por volatilidad conocida en la fecha de cada señal**")
+                    regime_rows = [
+                        row for row in forward["regime_scenarios"]
+                    ]
+                    st.dataframe(
+                        pd.DataFrame(regime_rows),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                    st.caption(
+                        "Régimen calculado con volatilidad realizada de 20 sesiones disponible al cierre de la señal: "
+                        "baja < 8%, media 8–<15%, alta ≥ 15% anualizada. Las muestras pequeñas se identifican "
+                        "como insuficientes; no se interpretan como evidencia estable."
+                    )
                     for scenario in forward["scenarios"]:
                         if scenario["sample_status"] == "INSUFFICIENT_SAMPLE":
                             st.warning(
