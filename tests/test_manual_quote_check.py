@@ -35,6 +35,14 @@ class ManualQuoteContextTests(unittest.TestCase):
         self.assertIn("VOLATILITY_PCT_UNAVAILABLE", result["flags"])
         self.assertFalse(result["authorization"])
 
+    def test_numeric_strings_are_normalized_safely(self):
+        result = assess_manual_quote_context(
+            quote_age_minutes="20",
+            spread_pct="0.2",
+            volatility_pct="10",
+        )
+        self.assertIn("MANUAL_QUOTE_OLD", result["flags"])
+
     def test_rejects_invalid_values_and_limits(self):
         for invalid in (-1, float("nan"), float("inf")):
             with self.subTest(value=invalid):
