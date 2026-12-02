@@ -131,22 +131,30 @@ def calculate_usd_position_exit(
     acquisition fees must not be charged again. The current sell quote already
     includes the platform spread, so no additional spread/slippage is applied.
     """
-    values = {
+    raw_values = {
         "cantidad USD": usd_quantity,
         "costo promedio de adquisición": average_entry_price_cop,
         "cotización actual de venta": current_sell_quote_cop,
         "comisión de venta (%)": sell_fee_pct,
         "cargo fijo de venta": sell_fixed_cop,
     }
-    for label, value in values.items():
+    values = {}
+    for label, value in raw_values.items():
         try:
-            finite = math.isfinite(float(value))
-        except (TypeError, ValueError, OverflowError):
-            finite = False
-        if not finite:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"El valor de {label} debe ser numérico.") from exc
+        if not math.isfinite(number):
             raise ValueError(f"El valor de {label} debe ser un número finito.")
-        if value < 0:
+        if number < 0:
             raise ValueError(f"El valor de {label} no puede ser negativo.")
+        values[label] = number
+
+    usd_quantity = values["cantidad USD"]
+    average_entry_price_cop = values["costo promedio de adquisición"]
+    current_sell_quote_cop = values["cotización actual de venta"]
+    sell_fee_pct = values["comisión de venta (%)"]
+    sell_fixed_cop = values["cargo fijo de venta"]
     if usd_quantity <= 0 or average_entry_price_cop <= 0 or current_sell_quote_cop <= 0:
         raise ValueError("La cantidad USD y los precios deben ser mayores que cero.")
     if sell_fee_pct >= 100:
@@ -154,7 +162,10 @@ def calculate_usd_position_exit(
 
     cost_basis_cop = usd_quantity * average_entry_price_cop
     gross_sale_cop = usd_quantity * current_sell_quote_cop
-    net_proceeds_cop = gross_sale_cop * (1 - sell_fee_pct / 100) - sell_fixed_cop
+    net_before_fixed_fee = gross_sale_cop * (1 - sell_fee_pct / 100)
+    if sell_fixed_cop >= net_before_fixed_fee:
+        raise ValueError("El cargo fijo de venta debe ser inferior al valor recibido antes de ese cargo.")
+    net_proceeds_cop = net_before_fixed_fee - sell_fixed_cop
     net_pnl_cop = net_proceeds_cop - cost_basis_cop
     break_even_sell_price = (
         cost_basis_cop + sell_fixed_cop
