@@ -64,6 +64,8 @@ def historical_signal_scenarios(
             'para estabilizar indicadores y el horizonte completo.'
         )
 
+    if not isinstance(data.index, pd.DatetimeIndex) or data.index.hasnans:
+        raise ValueError('El histórico debe usar un índice de fechas válido.')
     frame = data[['open', 'close']].copy().sort_index()
     for column in ('open', 'close'):
         frame[column] = pd.to_numeric(frame[column], errors='coerce')
@@ -98,7 +100,9 @@ def historical_signal_scenarios(
             exit_price = exit_reference * (1 - sell_slippage_pct / 100)
             usd = ((initial_cop - buy_fixed_cop) / entry_price) * (1 - buy_fee_pct / 100)
             gross = usd * exit_price * (1 - sell_fee_pct / 100)
-            net_proceeds = max(gross - sell_fixed_cop, 0.0)
+            if gross <= sell_fixed_cop:
+                raise ValueError('El cargo fijo de venta iguala o supera el producto de la operación histórica.')
+            net_proceeds = gross - sell_fixed_cop
             net_return = (net_proceeds / initial_cop - 1) * 100
             events.append({
                 'signal_date': frame.index[signal_index].isoformat(),
