@@ -61,14 +61,14 @@ class MacroFetchTests(unittest.TestCase):
         old_dollar = Mock()
         old_dollar.raise_for_status.return_value = None
         old_dollar.text = (
-            "observation_date,DTWEXBGS\\n"
-            "2026-11-10,120\\n2026-11-11,121\\n"
+            "observation_date,DTWEXBGS\n"
+            "2026-11-10,120\n2026-11-11,121\n"
         )
         fresh_brent = Mock()
         fresh_brent.raise_for_status.return_value = None
         fresh_brent.text = (
-            "observation_date,DCOILBRENTEU\\n"
-            "2026-11-27,70\\n2026-11-30,72\\n"
+            "observation_date,DCOILBRENTEU\n"
+            "2026-11-27,70\n2026-11-30,72\n"
         )
         session.get.side_effect = [old_dollar, fresh_brent]
         observations, diagnostics = fetch_macro_observations(
