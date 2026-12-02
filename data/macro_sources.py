@@ -95,21 +95,31 @@ def fetch_macro_observations(
             previous, current = float(series.iloc[-2]), float(series.iloc[-1])
             if not pd.notna(previous) or not pd.notna(current):
                 raise MacroDataError(f"FRED {series_id}: valores inválidos.")
+            age_days = (today - current_date.date()).days
+            if age_days < 0:
+                raise MacroDataError(f"FRED {series_id}: la observación más reciente está en el futuro.")
             observations[factor] = {
                 "current": current,
                 "previous": previous,
                 "observed_at": current_date.date().isoformat(),
                 "source": metadata["label"],
+                "max_age_days": 7,
             }
             diagnostics[factor] = {
-                "status": "OK",
+                "status": "OK" if age_days <= 7 else "STALE",
                 "series_id": series_id,
                 "current_date": current_date.date().isoformat(),
                 "previous_date": previous_date.date().isoformat(),
                 "current": current,
                 "previous": previous,
+                "age_days": age_days,
+                "max_age_days": 7,
                 "source": metadata["label"],
             }
+            if age_days > 7:
+                diagnostics[factor]["reason"] = (
+                    f"Observación desactualizada: {age_days} días; máximo permitido 7."
+                )
         except (requests.RequestException, MacroDataError, ValueError, TypeError) as exc:
             diagnostics[factor] = {
                 "status": "ERROR",
