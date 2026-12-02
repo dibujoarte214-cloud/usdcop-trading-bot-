@@ -1,6 +1,10 @@
 import unittest
 
-from data.calculator import (\n    calculate_spot_round_trip,\n    calculate_usd_position_exit,\n    required_sell_price_for_target_return,\n)
+from data.calculator import (
+    calculate_spot_round_trip,
+    calculate_usd_position_exit,
+    required_sell_price_for_target_return,
+)
 
 
 class SpotCalculatorTests(unittest.TestCase):
