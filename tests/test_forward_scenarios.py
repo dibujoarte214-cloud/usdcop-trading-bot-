@@ -30,6 +30,22 @@ class HistoricalSignalScenarioTests(unittest.TestCase):
                 self.assertGreater(current["exit_date"], current["entry_date"])
             self.assertTrue(all(event["entry_date"] > event["signal_date"] for event in events))
 
+    def test_groups_events_by_volatility_available_at_signal_time(self):
+        result = historical_signal_scenarios(
+            self.data, horizons=(5, 20), min_events=3
+        )
+        for scenario in result["scenarios"]:
+            grouped = [
+                row for row in result["regime_scenarios"]
+                if row["horizon_sessions"] == scenario["horizon_sessions"]
+            ]
+            self.assertEqual({row["volatility_regime"] for row in grouped}, {"LOW", "MEDIUM", "HIGH"})
+            self.assertEqual(sum(row["event_count"] for row in grouped), scenario["event_count"])
+            for event in scenario["events"]:
+                volatility = event["signal_volatility_20d_pct"]
+                expected = "LOW" if volatility < 8 else ("MEDIUM" if volatility < 15 else "HIGH")
+                self.assertEqual(event["volatility_regime"], expected)
+
     def test_event_signals_start_only_after_indicator_warmup(self):
         result = historical_signal_scenarios(
             self.data, horizons=(5,), min_events=2
