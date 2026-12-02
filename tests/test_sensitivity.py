@@ -8,7 +8,7 @@ from data.sensitivity import sensitivity_analysis
 
 class SensitivityAnalysisTests(unittest.TestCase):
     def setUp(self):
-        dates = pd.date_range("2023-01-01", periods=650, freq="B", tz="UTC")
+        dates = pd.date_range("2023-01-01", periods=1500, freq="B", tz="UTC")
         close = 4000 + np.linspace(0, 500, len(dates)) + 35 * np.sin(np.arange(len(dates)) / 17)
         self.data = pd.DataFrame({"open": close - 3, "close": close}, index=dates)
 
