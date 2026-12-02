@@ -18,6 +18,7 @@ from data.fundamental import score_fundamentals
 from data.risk_gate import evaluate_trade_permission
 from data.calculator import calculate_spot_round_trip, required_sell_price_for_target_return
 from data.quote_analysis import compare_executable_quotes
+from data.decision import evaluate_exit_decision
 from data.manual_quote_check import assess_manual_quote_context
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
@@ -352,11 +353,11 @@ with tabs[4]:
     a, b = st.columns(2)
     with a:
         cop = st.number_input("Pesos que invertirías (COP)", min_value=0.0, value=100000.0, step=10000.0)
-        buy = st.number_input("Precio al que Littio te vende USD (COP/USD)", min_value=0.0, value=0.0, step=1.0)
+        buy = st.number_input("Precio al que Littio te vende USD (COP/USD)", min_value=0.0, value=0.0, step=1.0, key="advice_buy_quote")
         fee_buy = st.number_input("Comisión porcentual de compra (%)", min_value=0.0, max_value=99.99, value=0.0, step=0.1)
         fixed_buy = st.number_input("Cargo fijo de compra (COP)", min_value=0.0, value=0.0, step=100.0)
     with b:
-        sell = st.number_input("Precio al que Littio te compra USD (COP/USD)", min_value=0.0, value=0.0, step=1.0)
+        sell = st.number_input("Precio al que Littio te compra USD (COP/USD)", min_value=0.0, value=0.0, step=1.0, key="advice_sell_quote")
         fee_sell = st.number_input("Comisión porcentual de venta (%)", min_value=0.0, max_value=99.99, value=0.0, step=0.1)
         fixed_sell = st.number_input("Cargo fijo de venta (COP)", min_value=0.0, value=0.0, step=100.0)
         target = st.number_input("Precio objetivo de venta (opcional)", min_value=0.0, value=0.0, step=1.0)
@@ -380,6 +381,12 @@ with tabs[4]:
                     cop, buy, target, fee_buy, fee_sell, fixed_buy, fixed_sell
                 )
                 st.metric("Resultado neto al precio objetivo", f"${target_result['net_pnl']:,.0f}", f"{target_result['net_return_pct']:+.2f}%")
+    st.divider()
+    st.subheader("Datos para la recomendación")
+    has_usd_position = st.checkbox("Actualmente tengo dólares en Littio", key="advice_has_usd_position")
+    quote_confirmed = st.checkbox("Confirmo que acabo de copiar los precios actuales que muestra Littio", key="advice_quote_confirmed")
+    quote_age_minutes = st.number_input("¿Hace cuántos minutos copiaste esos precios?", min_value=0.0, value=999.0, step=1.0, key="advice_quote_age_minutes")
+    st.caption("La confirmación es tuya: la app no puede verificar la cuenta ni la cotización. No se utilizarán precios viejos como si fueran actuales.")
     st.info("Supuesto del simulador: el cargo fijo de compra se descuenta de los COP antes de convertir; la comisión porcentual de compra reduce los USD recibidos; la comisión porcentual y el cargo fijo de venta se descuentan de los COP al salir. Ajusta estos campos según el detalle real de Littio.")
     st.warning("Estimación manual, no una orden ni una garantía de ejecución. Si Littio aplica un cargo de otra forma, usa el monto neto que realmente recibirías para contrastar el cálculo.")
 with tabs[5]:
@@ -651,4 +658,42 @@ with tabs[6]:
     except (ValueError, KeyError, TypeError) as exc:
         st.error(f"No se pudo construir el resumen macro: {exc}")
     st.markdown("**Pendiente de integración:** una fuente pública/licenciada y metodológicamente consistente de riesgo país. No se sustituirá con valores inventados.")
+
+st.divider()
+st.header("Recomendación consultiva USD/COP")
+st.caption("El sistema solo analiza. No accede a Littio ni realiza compras o ventas.")
+if raw.empty:
+    st.error("NO OPERAR: no hay histórico técnico utilizable.")
+elif "fundamental" not in locals() or fundamental.get("status") != "OK":
+    st.error("NO OPERAR: faltan al menos tres factores fundamentales vigentes para emitir una recomendación direccional.")
+    st.write("Espera la actualización de las fuentes macroeconómicas. No se inventa una puntuación fundamental.")
+elif buy <= 0 or sell <= 0 or sell > buy:
+    st.error("NO OPERAR: introduce cotizaciones válidas de compra y venta de Littio.")
+elif not quote_confirmed or quote_age_minutes > 15:
+    st.error("NO OPERAR: confirma que los precios son actuales y que fueron copiados hace 15 minutos o menos.")
+else:
+    current_technical_score = signal(daily)[1]
+    exit_advice = evaluate_exit_decision(
+        technical_score=int(current_technical_score),
+        fundamental_result=fundamental,
+        data_status=quality_report.status,
+        executable_quote_verified=True,
+        quote_age_hours=float(quote_age_minutes) / 60.0,
+        has_usd_position=has_usd_position,
+    )
+    if exit_advice["decision"] == "VENDER_USD":
+        st.warning("VENDER USD — señal de salida para una posición existente.")
+        for reason in exit_advice["reasons"]:
+            st.write(f"- {reason}")
+    elif exit_advice["decision"] == "NO_OPERAR":
+        st.error("NO OPERAR")
+        for reason in exit_advice["reasons"]:
+            st.write(f"- {reason}")
+    else:
+        st.info("ESPERAR: no hay confirmación bajista conjunta para vender los USD que indicas tener.")
+        for reason in exit_advice["reasons"]:
+            st.write(f"- {reason}")
+    st.subheader("¿Comprar dólares ahora?")
+    st.warning("NO OPERAR por ahora: todavía no existe una estimación prospectiva validada de retorno neto y riesgo de caída. El resultado de una compra y venta inmediata solo mide spread y comisiones; no predice rentabilidad futura.")
+
 st.caption("Prototipo v2 · Solo análisis y simulación. No ejecuta operaciones, no se conecta a Littio y no es asesoría financiera.")
