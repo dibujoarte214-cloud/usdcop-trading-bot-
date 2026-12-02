@@ -45,6 +45,7 @@ def backtest_long_usd(
     sell_fixed_cop: float = 0.0,
     entry_score: int = 3,
     exit_score: int = -3,
+    trade_start_index: int = 1,
 ) -> dict:
     """Compare strategy, buy-and-hold USD and no-trade in COP.
 
@@ -84,6 +85,10 @@ def backtest_long_usd(
         raise ValueError("Los umbrales de señal deben ser enteros.")
     if not -5 <= entry_score <= 5 or not -5 <= exit_score <= 5:
         raise ValueError("Los umbrales deben estar entre -5 y 5.")
+    if isinstance(trade_start_index, bool) or not isinstance(trade_start_index, int):
+        raise ValueError("trade_start_index debe ser un entero.")
+    if not 1 <= trade_start_index < len(data):
+        raise ValueError("trade_start_index debe señalar una sesión posterior a la primera.")
 
     frame = data[["open", "close"]].copy()
     frame["open"] = pd.to_numeric(frame["open"], errors="coerce")
@@ -111,6 +116,9 @@ def backtest_long_usd(
     for i in range(1, len(frame)):
         decision = int(frame.iloc[i - 1]["decision"])
         price = float(frame.iloc[i]["open"])
+        if i < trade_start_index:
+            equity_values.append(cash + usd * float(frame.iloc[i]["close"]))
+            continue
         if not in_usd and decision == 1:
             spend = cash - buy_fixed_cop
             if spend > 0:
@@ -138,14 +146,15 @@ def backtest_long_usd(
     equity.iloc[-1] = strategy_liquidation
     drawdown = (equity / equity.cummax() - 1.0) * 100.0
 
-    first_execution_price = float(frame.iloc[1]["open"])
+    first_execution_price = float(frame.iloc[trade_start_index]["open"])
     held_usd = ((initial_cop - buy_fixed_cop) / first_execution_price) * (1 - buy_fee_pct / 100)
     buy_hold_gross = held_usd * final_price * (1 - sell_fee_pct / 100)
     if buy_hold_gross < sell_fixed_cop:
         raise ValueError("El cargo fijo de venta supera el producto de comprar y mantener.")
     buy_hold_value = buy_hold_gross - sell_fixed_cop
     buy_hold_equity = pd.Series(
-        [float(initial_cop)] + [held_usd * float(price) for price in frame["close"].iloc[1:]],
+        [float(initial_cop)] * trade_start_index
+        + [held_usd * float(price) for price in frame["close"].iloc[trade_start_index:]],
         index=frame.index,
         dtype=float,
     )
@@ -169,8 +178,67 @@ def backtest_long_usd(
         "transaction_count": len(trades),
         "completed_round_trips": sum(1 for trade in trades if trade["side"] == "SELL"),
         "trades": trades,
-        "start_date": frame.index[1].isoformat(),
+        "start_date": frame.index[trade_start_index].isoformat(),
         "end_date": frame.index[-1].isoformat(),
         "execution": "Señal al cierre; ejecución en apertura siguiente",
+        "trade_start_index": trade_start_index,
         "warning": "Simulación histórica con datos de referencia; no incluye deslizamiento, impuestos, liquidez ni diferencias específicas de Littio.",
+    }
+
+
+
+def backtest_out_of_sample(
+    data: pd.DataFrame,
+    *,
+    test_fraction: float = 0.25,
+    min_train_rows: int = 205,
+    **backtest_kwargs,
+) -> dict:
+    """Evaluate fixed technical rules only on a chronological final holdout.
+
+    The full pre-test history is retained solely to warm up causal indicators.
+    No position is opened before the holdout start. Thresholds and rules are
+    supplied in advance; this function does not optimize them on the holdout.
+    """
+    if data is None or data.empty or not {"open", "close"}.issubset(data.columns):
+        raise ValueError("Se requiere histórico no vacío con columnas open y close.")
+    try:
+        fraction = float(test_fraction)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("test_fraction debe ser numérico.") from exc
+    if not math.isfinite(fraction) or not 0.05 <= fraction <= 0.5:
+        raise ValueError("test_fraction debe estar entre 0.05 y 0.50.")
+    if isinstance(min_train_rows, bool) or not isinstance(min_train_rows, int) or min_train_rows < 205:
+        raise ValueError("min_train_rows debe ser un entero de al menos 205.")
+
+    ordered = data.sort_index()
+    split_index = int(len(ordered) * (1.0 - fraction))
+    if split_index < min_train_rows:
+        raise ValueError(
+            f"Histórico insuficiente para holdout: se requieren {min_train_rows} filas previas "
+            f"y al menos una fila de prueba."
+        )
+    if split_index >= len(ordered) - 1:
+        raise ValueError("El periodo fuera de muestra debe contener al menos dos sesiones.")
+
+    result = backtest_long_usd(
+        ordered,
+        trade_start_index=split_index,
+        **backtest_kwargs,
+    )
+    return {
+        "split_index": split_index,
+        "train_start_date": ordered.index[0].isoformat(),
+        "train_end_date": ordered.index[split_index - 1].isoformat(),
+        "test_start_date": ordered.index[split_index].isoformat(),
+        "test_end_date": ordered.index[-1].isoformat(),
+        "train_rows": split_index,
+        "test_rows": len(ordered) - split_index,
+        "test_fraction": fraction,
+        "result": result,
+        "warning": (
+            "Holdout cronológico único. El historial anterior solo inicializa indicadores; "
+            "las operaciones empiezan en la apertura de la primera sesión de prueba. "
+            "No se han optimizado parámetros con este periodo."
+        ),
     }
