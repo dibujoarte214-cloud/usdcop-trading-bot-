@@ -56,6 +56,30 @@ class MacroFetchTests(unittest.TestCase):
         self.assertEqual(diagnostics["brent"]["status"], "OK")
         self.assertEqual(session.get.call_count, 2)
 
+    def test_daily_macro_observations_are_flagged_stale_after_seven_days(self):
+        session = Mock()
+        old_dollar = Mock()
+        old_dollar.raise_for_status.return_value = None
+        old_dollar.text = (
+            "observation_date,DTWEXBGS\\n"
+            "2026-11-10,120\\n2026-11-11,121\\n"
+        )
+        fresh_brent = Mock()
+        fresh_brent.raise_for_status.return_value = None
+        fresh_brent.text = (
+            "observation_date,DCOILBRENTEU\\n"
+            "2026-11-27,70\\n2026-11-30,72\\n"
+        )
+        session.get.side_effect = [old_dollar, fresh_brent]
+        observations, diagnostics = fetch_macro_observations(
+            as_of=date(2026, 11, 30), session=session
+        )
+        self.assertIn("dollar_index", observations)
+        self.assertEqual(diagnostics["dollar_index"]["status"], "STALE")
+        self.assertEqual(diagnostics["dollar_index"]["age_days"], 19)
+        self.assertEqual(diagnostics["brent"]["status"], "OK")
+        self.assertEqual(observations["dollar_index"]["max_age_days"], 7)
+
     def test_one_source_failure_does_not_fake_an_observation(self):
         session = Mock()
         response = Mock()
