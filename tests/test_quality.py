@@ -2,6 +2,7 @@
 import unittest
 from datetime import datetime, timezone
 
+import numpy as np
 import pandas as pd
 
 from data.quality import validate_market_data
@@ -42,6 +43,22 @@ class MarketDataQualityTests(unittest.TestCase):
         report = validate_market_data(invalid, now=self.now)
         self.assertEqual(report.status, "REJECTED")
 
+    def test_non_finite_close_is_rejected(self):
+        for value in (np.inf, -np.inf):
+            invalid = self.valid.copy()
+            invalid.iloc[-1, invalid.columns.get_loc("close")] = value
+            report = validate_market_data(invalid, now=self.now)
+            with self.subTest(value=value):
+                self.assertEqual(report.status, "REJECTED")
+                self.assertTrue(any("no finitos" in issue for issue in report.issues))
+
+    def test_non_finite_ohlc_is_rejected(self):
+        invalid = self.valid.copy()
+        invalid.iloc[-1, invalid.columns.get_loc("high")] = np.inf
+        report = validate_market_data(invalid, now=self.now)
+        self.assertEqual(report.status, "REJECTED")
+        self.assertTrue(any("no finitos" in issue for issue in report.issues))
+
     def test_stale_data_is_rejected(self):
         old = self.valid.copy()
         old.index = old.index - pd.Timedelta(days=20)
@@ -56,6 +73,18 @@ class MarketDataQualityTests(unittest.TestCase):
         report = validate_market_data(invalid, now=self.now)
         self.assertEqual(report.status, "REJECTED")
         self.assertTrue(any("incoherentes" in issue for issue in report.issues))
+
+    def test_unsorted_dates_are_warning_not_silent_mutation(self):
+        unsorted = self.valid.iloc[::-1]
+        report = validate_market_data(unsorted, now=self.now)
+        self.assertEqual(report.status, "WARNING")
+        self.assertTrue(any("no están ordenadas" in warning for warning in report.warnings))
+        self.assertTrue(report.is_usable)
+
+    def test_short_history_is_warning(self):
+        report = validate_market_data(self.valid, now=self.now, min_rows=200)
+        self.assertEqual(report.status, "WARNING")
+        self.assertTrue(report.is_usable)
 
 
 if __name__ == "__main__":
