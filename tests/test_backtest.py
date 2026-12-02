@@ -7,7 +7,7 @@ from data.backtest import backtest_long_usd, backtest_out_of_sample, technical_s
 
 class BacktestTests(unittest.TestCase):
     def setUp(self):
-        dates = pd.date_range("2025-01-01", periods=260, freq="B", tz="UTC")
+        dates = pd.date_range("2025-01-01", periods=1300, freq="B", tz="UTC")
         close = np.linspace(3900, 4200, len(dates))
         self.data = pd.DataFrame({"open": close - 2, "close": close}, index=dates)
         self.flat_data = pd.DataFrame(
@@ -107,19 +107,19 @@ class BacktestTests(unittest.TestCase):
 
     def test_default_backtest_reserves_indicator_warmup(self):
         result = backtest_long_usd(self.data, entry_score=1, exit_score=-5)
-        self.assertEqual(result["trade_start_index"], 205)
+        self.assertEqual(result["trade_start_index"], 1000)
         self.assertTrue(all(
-            trade["date"] >= self.data.index[205] for trade in result["trades"]
+            trade["date"] >= self.data.index[1000] for trade in result["trades"]
         ))
         self.assertEqual(result["start_date"], self.data.index[205].isoformat())
 
     def test_rejects_trade_start_before_indicator_warmup(self):
-        for value in (1, 100, 204):
+        for value in (1, 500, 999):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 backtest_long_usd(self.data, trade_start_index=value)
 
     def test_trade_start_index_keeps_pre_test_period_flat(self):
-        start = 220
+        start = 1020
         result = backtest_long_usd(
             self.data, trade_start_index=start, entry_score=1, exit_score=-5
         )
@@ -148,7 +148,7 @@ class BacktestTests(unittest.TestCase):
 
     def test_out_of_sample_rejects_short_training_history(self):
         with self.assertRaises(ValueError):
-            backtest_out_of_sample(self.data.iloc[:205], test_fraction=0.25)
+            backtest_out_of_sample(self.data.iloc[:1000], test_fraction=0.25)
 
     def test_out_of_sample_rejects_invalid_fraction(self):
         for fraction in (0.0, 0.75, float("nan")):
