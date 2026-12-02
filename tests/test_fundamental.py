@@ -39,6 +39,12 @@ class FundamentalScoreTests(unittest.TestCase):
         self.assertEqual(result["factors"]["dollar_index"]["status"], "STALE")
         self.assertEqual(result["valid_factors"], 4)
 
+    def test_daily_factors_use_tighter_default_freshness(self):
+        data = dict(self.observations)
+        data["dollar_index"] = dict(data["dollar_index"], observed_at="2026-11-20")
+        result = score_fundamentals(data, as_of=self.as_of)
+        self.assertEqual(result["factors"]["dollar_index"]["status"], "STALE")
+
     def test_rejects_missing_source_and_non_finite_values(self):
         broken = dict(self.observations)
         broken["dollar_index"] = {"current": 1, "previous": 0, "observed_at": "2026-11-30"}
