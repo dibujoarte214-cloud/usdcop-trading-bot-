@@ -47,7 +47,10 @@ def main() -> int:
     print(f"Primera observación: {history.index.min().isoformat()}")
     print(f"Última observación: {history.index.max().isoformat()}")
     print(f"Antigüedad última observación (días): {report.age_days:.2f}")
-    print(f"Amplitud calendario (días): {(history.index.max() - history.index.min()).days}")
+    calendar_span_days = (history.index.max() - history.index.min()).days
+    minimum_ten_year_coverage_days = int(365.25 * 9.5)
+    print(f"Amplitud calendario (días): {calendar_span_days}")
+    print(f"Cobertura mínima exigida para validar 10 años (días): {minimum_ten_year_coverage_days}")
     print(f"Columnas: {', '.join(history.columns)}")
     print(f"Fechas duplicadas: {int(history.index.has_duplicates)}")
     gaps = history.index.to_series().sort_values().diff().dt.total_seconds().div(86400)
@@ -58,6 +61,9 @@ def main() -> int:
     for warning in report.warnings:
         print(f"ADVERTENCIA: {warning}")
 
+    if calendar_span_days < minimum_ten_year_coverage_days:
+        print("ERROR: Yahoo no entregó al menos 9,5 años de histórico; la solicitud de 10 años no queda validada.")
+        return 1
     if report.status != "OK":
         print("Resultado: NO VALIDADO para backtesting/señales.")
         return 1
