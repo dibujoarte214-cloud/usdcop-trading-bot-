@@ -15,7 +15,7 @@ from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
 from data.risk_gate import evaluate_trade_permission
-from data.calculator import calculate_spot_round_trip
+from data.calculator import calculate_spot_round_trip, required_sell_price_for_target_return
 from data.quote_analysis import compare_executable_quotes
 
 st.set_page_config(page_title="USD/COP Intelligence", page_icon="💱", layout="wide")
@@ -240,6 +240,10 @@ with tabs[3]:
                         "Cargo fijo de venta (COP)", min_value=0.0, value=0.0,
                         step=100.0, key="trm_round_trip_sell_fixed"
                     )
+                    sim_target_return = st.number_input(
+                        "Rentabilidad neta objetivo (%)", min_value=-99.0, max_value=500.0,
+                        value=2.0, step=0.5, key="trm_round_trip_target_return"
+                    )
                 try:
                     round_trip = calculate_spot_round_trip(
                         cop_invested=sim_capital,
@@ -267,6 +271,25 @@ with tabs[3]:
                     st.write(
                         f"**COP netos al vender:** ${round_trip['cop_proceeds']:,.0f} · "
                         f"**Capital inicial:** ${sim_capital:,.0f}"
+                    )
+                    required_price = required_sell_price_for_target_return(
+                        cop_invested=sim_capital,
+                        buy_cop_per_usd=platform_buy_quote,
+                        target_return_pct=sim_target_return,
+                        buy_fee_pct=sim_buy_fee,
+                        sell_fee_pct=sim_sell_fee,
+                        buy_fixed_cop=sim_buy_fixed,
+                        sell_fixed_cop=sim_sell_fixed,
+                    )
+                    st.metric(
+                        "Precio de venta necesario para el objetivo",
+                        f"${required_price:,.2f} COP/USD",
+                        f"{sim_target_return:+.2f}% neto objetivo",
+                    )
+                    st.caption(
+                        "Este precio incorpora los cargos y comisiones declarados. "
+                        "No incorpora cambios de tarifa, deslizamiento ni variaciones "
+                        "entre la cotización observada y la ejecución."
                     )
                     if round_trip["net_pnl"] <= 0:
                         st.warning(
