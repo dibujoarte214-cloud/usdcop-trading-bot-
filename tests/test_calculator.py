@@ -1,6 +1,6 @@
 import unittest
 
-from data.calculator import calculate_spot_round_trip
+from data.calculator import calculate_spot_round_trip, required_sell_price_for_target_return
 
 
 class SpotCalculatorTests(unittest.TestCase):
@@ -62,6 +62,26 @@ class SpotCalculatorTests(unittest.TestCase):
                     arguments[field_name] = invalid
                     with self.assertRaises(ValueError):
                         calculate_spot_round_trip(**arguments)
+
+
+    def test_required_sell_price_reaches_target_net_return(self):
+        target_price = required_sell_price_for_target_return(
+            100000, 4000, 5, buy_fee_pct=1, sell_fee_pct=1,
+            buy_fixed_cop=500, sell_fixed_cop=300,
+        )
+        result = calculate_spot_round_trip(
+            100000, 4000, target_price, buy_fee_pct=1, sell_fee_pct=1,
+            buy_fixed_cop=500, sell_fixed_cop=300,
+        )
+        self.assertAlmostEqual(result["net_return_pct"], 5.0)
+
+    def test_required_sell_price_rejects_invalid_target_and_fees(self):
+        with self.assertRaises(ValueError):
+            required_sell_price_for_target_return(100000, 4000, -100)
+        with self.assertRaises(ValueError):
+            required_sell_price_for_target_return(100000, 4000, 5, sell_fee_pct=100)
+        with self.assertRaises(ValueError):
+            required_sell_price_for_target_return(100000, 4000, 5, buy_fixed_cop=100000)
 
 
 if __name__ == "__main__":
