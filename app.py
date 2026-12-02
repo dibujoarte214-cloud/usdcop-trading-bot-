@@ -572,7 +572,16 @@ with tabs[6]:
             if info["status"] == "OK":
                 left, right = st.columns(2)
                 left.metric(label, f"{info['current']:,.3f}", f"{info['current'] - info['previous']:+,.3f}")
-                right.caption(f"Observación: {info['current_date']} · Anterior: {info['previous_date']} · Fuente: {info['source']}")
+                right.caption(
+                    f"Observación: {info['current_date']} · Antigüedad: {info['age_days']} días · "
+                    f"Anterior: {info['previous_date']} · Fuente: {info['source']}"
+                )
+            elif info["status"] == "STALE":
+                st.warning(
+                    f"{label}: último valor {info['current']:,.3f} observado el "
+                    f"{info['current_date']} ({info['age_days']} días). "
+                    f"No se considera vigente: {info['reason']}"
+                )
             else:
                 st.error(f"{label}: dato no disponible. {info['reason']}")
         rate_observation, rate_diagnostic = get_rate_differential_data()
