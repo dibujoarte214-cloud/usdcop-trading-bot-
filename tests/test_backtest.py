@@ -33,6 +33,18 @@ class BacktestTests(unittest.TestCase):
         )
         self.assertLess(costly["buy_hold_final_cop"], free["buy_hold_final_cop"])
 
+    def test_equity_curves_include_final_liquidation_costs(self):
+        result = backtest_long_usd(
+            self.data, buy_fee_pct=1, sell_fee_pct=2,
+            buy_fixed_cop=300, sell_fixed_cop=700,
+        )
+        self.assertAlmostEqual(
+            result["equity_curve"].iloc[-1], result["strategy_final_cop"]
+        )
+        self.assertAlmostEqual(
+            result["buy_hold_equity_curve"].iloc[-1], result["buy_hold_final_cop"]
+        )
+
     def test_score_is_finite_and_bounded(self):
         score = technical_score(self.data["close"])
         self.assertEqual(len(score), len(self.data))
