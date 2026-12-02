@@ -173,7 +173,10 @@ def parse_fred_multiple_csv(text: str, series_ids: tuple[str, ...]) -> pd.DataFr
         raise MacroDataError("FRED: faltan columnas de fecha o series de tasas.")
     dates = pd.to_datetime(frame[date_col], errors="coerce")
     result = pd.DataFrame(
-        {series_id: pd.to_numeric(frame[series_id], errors="coerce") for series_id in series_ids},
+        {
+            series_id: pd.to_numeric(frame[series_id], errors="coerce").to_numpy()
+            for series_id in series_ids
+        },
         index=dates,
     )
     result = result.loc[~result.index.isna()].sort_index()
