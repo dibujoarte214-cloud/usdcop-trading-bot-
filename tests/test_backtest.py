@@ -10,21 +10,26 @@ class BacktestTests(unittest.TestCase):
         dates = pd.date_range("2025-01-01", periods=260, freq="B", tz="UTC")
         close = np.linspace(3900, 4200, len(dates))
         self.data = pd.DataFrame({"open": close - 2, "close": close}, index=dates)
+        self.flat_data = pd.DataFrame(
+            {"open": np.full(len(dates), 4000.0), "close": np.full(len(dates), 4000.0)},
+            index=dates,
+        )
 
     def test_no_trade_baseline_and_equity_curve(self):
-        result = backtest_long_usd(self.data, entry_score=5, exit_score=-5)
+        result = backtest_long_usd(self.flat_data, entry_score=3, exit_score=-5)
         self.assertEqual(result["no_trade_final_cop"], 100000)
         self.assertEqual(result["no_trade_return_pct"], 0.0)
-        self.assertEqual(len(result["equity_curve"]), len(self.data))
+        self.assertEqual(len(result["equity_curve"]), len(self.flat_data))
         self.assertEqual(result["equity_curve"].iloc[0], 100000.0)
+        self.assertEqual(result["transaction_count"], 0)
         self.assertLessEqual(result["strategy_max_drawdown_pct"], 0.0)
         self.assertLessEqual(result["buy_hold_max_drawdown_pct"], 0.0)
 
     def test_costs_reduce_buy_and_hold_result(self):
-        free = backtest_long_usd(self.data, entry_score=5, exit_score=-5)
+        free = backtest_long_usd(self.data)
         costly = backtest_long_usd(
-            self.data, entry_score=5, exit_score=-5,
-            buy_fee_pct=1, sell_fee_pct=1, buy_fixed_cop=500, sell_fixed_cop=500
+            self.data, buy_fee_pct=1, sell_fee_pct=1,
+            buy_fixed_cop=500, sell_fixed_cop=500
         )
         self.assertLess(costly["buy_hold_final_cop"], free["buy_hold_final_cop"])
 
@@ -35,7 +40,7 @@ class BacktestTests(unittest.TestCase):
         self.assertTrue(np.isfinite(score).all())
 
     def test_reports_transactions_and_round_trips_separately(self):
-        result = backtest_long_usd(self.data, entry_score=5, exit_score=-5)
+        result = backtest_long_usd(self.flat_data, entry_score=3, exit_score=-5)
         self.assertEqual(result["transaction_count"], 0)
         self.assertEqual(result["completed_round_trips"], 0)
 
