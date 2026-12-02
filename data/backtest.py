@@ -10,6 +10,7 @@ import math
 import pandas as pd
 
 
+# Five EMA200 spans reduce the initial EMA weighting below 0.01%.
 INDICATOR_WARMUP_SESSIONS = 1000
 
 
