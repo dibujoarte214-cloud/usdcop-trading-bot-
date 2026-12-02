@@ -20,9 +20,10 @@ class DecisionGateTests(unittest.TestCase):
         args.update(overrides)
         return evaluate_decision(**args)
 
-    def test_buy_requires_aligned_technical_and_fundamental_scores(self):
+    def test_buy_stays_disabled_even_when_scores_and_supplied_estimates_look_positive(self):
         result = self.evaluate()
-        self.assertEqual(result["decision"], "COMPRAR_USD")
+        self.assertEqual(result["decision"], "ESPERAR")
+        self.assertTrue(any("validado fuera de muestra" in reason for reason in result["reasons"]))
 
     def test_missing_verified_quote_blocks_buy(self):
         result = self.evaluate(executable_quote_verified=False)
