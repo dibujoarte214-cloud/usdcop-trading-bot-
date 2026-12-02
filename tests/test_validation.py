@@ -8,7 +8,7 @@ from data.validation import walk_forward_validation
 
 class WalkForwardValidationTests(unittest.TestCase):
     def setUp(self):
-        dates = pd.date_range("2023-01-01", periods=650, freq="B", tz="UTC")
+        dates = pd.date_range("2023-01-01", periods=1500, freq="B", tz="UTC")
         close = 4000 + np.linspace(0, 500, len(dates)) + 35 * np.sin(np.arange(len(dates)) / 17)
         self.data = pd.DataFrame(
             {"open": close - 3, "close": close},
@@ -16,12 +16,12 @@ class WalkForwardValidationTests(unittest.TestCase):
         )
 
     def test_creates_non_overlapping_chronological_folds(self):
-        result = walk_forward_validation(self.data, n_splits=5, min_train_rows=205)
+        result = walk_forward_validation(self.data, n_splits=5, min_train_rows=1000)
         folds = result["folds"]
         self.assertEqual(len(folds), 5)
         self.assertEqual(result["total_rows"], len(self.data))
         for index, fold in enumerate(folds):
-            self.assertGreaterEqual(fold["train_rows"], 205)
+            self.assertGreaterEqual(fold["train_rows"], 1000)
             self.assertGreaterEqual(fold["test_rows"], 2)
             self.assertTrue(np.isfinite(fold["test_volatility_annualized_pct"]))
             self.assertGreaterEqual(fold["test_volatility_annualized_pct"], 0.0)
@@ -56,7 +56,7 @@ class WalkForwardValidationTests(unittest.TestCase):
 
     def test_rejects_insufficient_history(self):
         with self.assertRaises(ValueError):
-            walk_forward_validation(self.data.iloc[:210], n_splits=4)
+            walk_forward_validation(self.data.iloc[:1007], n_splits=4)
 
     def test_rejects_invalid_split_count(self):
         for value in (True, 1, 2.5):
