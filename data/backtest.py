@@ -128,13 +128,15 @@ def backtest_long_usd(
         equity_values.append(cash + usd * close_price)
 
     equity = pd.Series(equity_values, index=frame.index, dtype=float)
-    drawdown = (equity / equity.cummax() - 1.0) * 100.0
     final_price = float(frame.iloc[-1]["close"])
     strategy_value = cash + usd * final_price
     final_gross_proceeds = usd * final_price * (1 - sell_fee_pct / 100)
     if in_usd and final_gross_proceeds < sell_fixed_cop:
         raise ValueError("El cargo fijo de venta supera el producto de la liquidación final.")
     strategy_liquidation = final_gross_proceeds - sell_fixed_cop if in_usd else cash
+    # La última observación representa el valor neto realizable tras liquidar.
+    equity.iloc[-1] = strategy_liquidation
+    drawdown = (equity / equity.cummax() - 1.0) * 100.0
 
     first_execution_price = float(frame.iloc[1]["open"])
     held_usd = ((initial_cop - buy_fixed_cop) / first_execution_price) * (1 - buy_fee_pct / 100)
@@ -147,6 +149,8 @@ def backtest_long_usd(
         index=frame.index,
         dtype=float,
     )
+    # Incluir comisión y cargo fijo de salida en el último punto de la curva.
+    buy_hold_equity.iloc[-1] = buy_hold_value
     buy_hold_drawdown = (buy_hold_equity / buy_hold_equity.cummax() - 1.0) * 100.0
     pct = lambda value: (value / initial_cop - 1) * 100
     return {
@@ -159,6 +163,7 @@ def backtest_long_usd(
         "buy_hold_final_cop": buy_hold_value,
         "buy_hold_return_pct": pct(buy_hold_value),
         "buy_hold_max_drawdown_pct": float(buy_hold_drawdown.min()),
+        "buy_hold_equity_curve": buy_hold_equity,
         "no_trade_final_cop": initial_cop,
         "no_trade_return_pct": 0.0,
         "transaction_count": len(trades),
