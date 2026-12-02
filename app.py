@@ -208,6 +208,78 @@ with tabs[3]:
                     "El descuento compara el precio al que vendes USD con la TRM. "
                     "El spread se calcula sobre el punto medio de ambas cotizaciones."
                 )
+
+                st.divider()
+                st.subheader("Simular el resultado neto de ida y vuelta")
+                st.caption(
+                    "La simulación usa los precios manuales de compra y venta anteriores. "
+                    "Introduce las comisiones y cargos que realmente te muestra la plataforma. "
+                    "No es una predicción: calcula qué ocurriría si ambos precios fueran aplicables."
+                )
+                sim_left, sim_right = st.columns(2)
+                with sim_left:
+                    sim_capital = st.number_input(
+                        "Capital inicial (COP)", min_value=1000.0, value=100000.0,
+                        step=10000.0, key="trm_round_trip_capital"
+                    )
+                    sim_buy_fee = st.number_input(
+                        "Comisión de compra (%)", min_value=0.0, max_value=99.99,
+                        value=0.0, step=0.1, key="trm_round_trip_buy_fee"
+                    )
+                    sim_buy_fixed = st.number_input(
+                        "Cargo fijo de compra (COP)", min_value=0.0, value=0.0,
+                        step=100.0, key="trm_round_trip_buy_fixed"
+                    )
+                with sim_right:
+                    sim_sell_fee = st.number_input(
+                        "Comisión de venta (%)", min_value=0.0, max_value=99.99,
+                        value=0.0, step=0.1, key="trm_round_trip_sell_fee"
+                    )
+                    sim_sell_fixed = st.number_input(
+                        "Cargo fijo de venta (COP)", min_value=0.0, value=0.0,
+                        step=100.0, key="trm_round_trip_sell_fixed"
+                    )
+                try:
+                    round_trip = calculate_spot_round_trip(
+                        cop_invested=sim_capital,
+                        buy_cop_per_usd=platform_buy_quote,
+                        sell_cop_per_usd=platform_sell_quote,
+                        buy_fee_pct=sim_buy_fee,
+                        sell_fee_pct=sim_sell_fee,
+                        buy_fixed_cop=sim_buy_fixed,
+                        sell_fixed_cop=sim_sell_fixed,
+                    )
+                    r1, r2, r3 = st.columns(3)
+                    r1.metric(
+                        "USD estimados recibidos",
+                        f"USD {round_trip['usd_received']:,.4f}",
+                    )
+                    r2.metric(
+                        "Resultado neto",
+                        f"${round_trip['net_pnl']:,.0f} COP",
+                        f"{round_trip['net_return_pct']:+.2f}%",
+                    )
+                    r3.metric(
+                        "Precio de equilibrio",
+                        f"${round_trip['break_even_sell_price']:,.2f} COP/USD",
+                    )
+                    st.write(
+                        f"**COP netos al vender:** ${round_trip['cop_proceeds']:,.0f} · "
+                        f"**Capital inicial:** ${sim_capital:,.0f}"
+                    )
+                    if round_trip["net_pnl"] <= 0:
+                        st.warning(
+                            "Con estos precios y costos, la operación completa produciría "
+                            "una pérdida o no generaría ganancia. No hay ventaja demostrada."
+                        )
+                    else:
+                        st.info(
+                            "Con estos precios manuales y costos declarados, la simulación "
+                            "arroja un resultado positivo. Esto no garantiza que puedas "
+                            "ejecutar ambas operaciones a esos precios."
+                        )
+                except ValueError as simulation_error:
+                    st.error(f"No se pudo calcular la operación: {simulation_error}")
             except ValueError as quote_error:
                 st.error(f"No se pudo comparar la cotización: {quote_error}")
         else:
