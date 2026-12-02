@@ -91,7 +91,7 @@ def validate_market_data(
         values = frame[list(ohlc)].apply(pd.to_numeric, errors="coerce")
         if values.isna().any().any():
             issues.append("Hay valores OHLC vacíos o no numéricos.")
-        elif not values.apply(lambda column: column.map(lambda value: __import__("math").isfinite(float(value)))).all().all():
+        elif not values.apply(lambda column: column.map(lambda value: math.isfinite(float(value)))).all().all():
             issues.append("Hay valores OHLC no finitos.")
         else:
             invalid = (
