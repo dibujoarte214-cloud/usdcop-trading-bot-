@@ -81,6 +81,11 @@ class MarketDataQualityTests(unittest.TestCase):
         self.assertTrue(any("no están ordenadas" in warning for warning in report.warnings))
         self.assertTrue(report.is_usable)
 
+    def test_history_below_ema200_stabilization_threshold_is_warning(self):
+        report = validate_market_data(self.valid, now=self.now, min_rows=1000)
+        self.assertEqual(report.status, "WARNING")
+        self.assertTrue(any("al menos 1000" in warning for warning in report.warnings))
+
     def test_short_history_is_warning(self):
         report = validate_market_data(self.valid, now=self.now, min_rows=200)
         self.assertEqual(report.status, "WARNING")
