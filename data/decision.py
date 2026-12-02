@@ -112,7 +112,7 @@ def evaluate_exit_decision(
     technical_score: int,
     fundamental_result: dict,
     data_status: str,
-    executable_quote_verified: bool,
+    quote_confirmed_by_user: bool,
     quote_age_hours: Optional[float],
     has_usd_position: bool,
     max_quote_age_hours: float = 1.0,
@@ -121,7 +121,7 @@ def evaluate_exit_decision(
 
     This is a directional exit alert, not a price forecast. It deliberately
     does not infer a user's holdings or execute a sale. Missing/stale data or
-    an unverified quote fail closed.
+    an unconfirmed quote fail closed.
     """
     if isinstance(technical_score, bool) or not isinstance(technical_score, int) or not -5 <= technical_score <= 5:
         raise ValueError("technical_score debe ser un entero entre -5 y 5.")
@@ -136,8 +136,8 @@ def evaluate_exit_decision(
     reasons = []
     if data_status != "OK":
         reasons.append("La calidad de los datos no está en estado OK.")
-    if executable_quote_verified is not True:
-        reasons.append("No hay una cotización de venta vigente y verificada.")
+    if quote_confirmed_by_user is not True:
+        reasons.append("El usuario no ha confirmado que la cotización de venta sea la que aparece actualmente en Littio.")
     if quote_age_hours is None:
         reasons.append("No se conoce la antigüedad de la cotización.")
     else:
@@ -177,7 +177,7 @@ def evaluate_exit_decision(
             "reasons": [
                 "Los sesgos técnico y fundamental coinciden a la baja para USD/COP.",
                 "Se indicó que ya existe una posición en USD.",
-                "La cotización de venta está verificada y vigente.",
+                "La cotización de venta fue confirmada por el usuario y su antigüedad está dentro del límite.",
                 "La señal es una alerta direccional; revisa el resultado neto después de costos antes de decidir.",
             ],
             "technical_score": technical_score,
