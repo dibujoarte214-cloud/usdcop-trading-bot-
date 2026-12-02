@@ -21,6 +21,15 @@ FACTOR_DIRECTIONS = {
     "inflation_differential_colombia_us": 1,
 }
 
+# Different macro series have different publication frequencies.
+DEFAULT_MAX_AGE_DAYS = {
+    "dollar_index": 7,
+    "brent": 7,
+    "rate_differential_colombia_us": 45,
+    "country_risk_premium": 30,
+    "inflation_differential_colombia_us": 60,
+}
+
 
 def _parse_date(value) -> date:
     if isinstance(value, datetime):
@@ -39,7 +48,7 @@ def score_fundamentals(
     observations: Mapping[str, Mapping],
     *,
     as_of: Optional[date] = None,
-    max_age_days: int = 60,
+    max_age_days: Optional[int] = None,
     min_factors: int = 3,
 ) -> dict:
     """Score sourced current-vs-previous macro observations.
@@ -50,7 +59,9 @@ def score_fundamentals(
     """
     if not isinstance(observations, Mapping):
         raise ValueError("Las observaciones deben ser un diccionario por factor.")
-    if isinstance(max_age_days, bool) or not isinstance(max_age_days, int) or max_age_days < 0:
+    if max_age_days is not None and (
+        isinstance(max_age_days, bool) or not isinstance(max_age_days, int) or max_age_days < 0
+    ):
         raise ValueError("max_age_days debe ser un entero no negativo.")
     if isinstance(min_factors, bool) or not isinstance(min_factors, int) or not 1 <= min_factors <= len(FACTOR_DIRECTIONS):
         raise ValueError("min_factors debe estar entre 1 y 5.")
@@ -81,9 +92,14 @@ def score_fundamentals(
             raise ValueError(f"Los valores de {factor} deben ser finitos.")
         observed = _parse_date(item["observed_at"])
         age = (today - observed).days
+        factor_max_age = item.get("max_age_days", max_age_days)
+        if factor_max_age is None:
+            factor_max_age = DEFAULT_MAX_AGE_DAYS[factor]
+        if isinstance(factor_max_age, bool) or not isinstance(factor_max_age, int) or factor_max_age < 0:
+            raise ValueError(f"max_age_days inválido para {factor}.")
         if age < 0:
             raise ValueError(f"La fecha de {factor} no puede estar en el futuro.")
-        if age > max_age_days:
+        if age > factor_max_age:
             results[factor] = {
                 "status": "STALE", "score": None, "age_days": age,
                 "source": source, "reason": "Observación demasiado antigua.",
