@@ -9,6 +9,7 @@ from data.banrep import BanrepDataError, fetch_trm_history
 from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
 from data.backtest import backtest_long_usd, backtest_out_of_sample
+from data.forward_scenarios import historical_signal_scenarios
 from data.validation import walk_forward_validation
 from data.sensitivity import sensitivity_analysis
 from data.regime_analysis import summarize_volatility_regimes
@@ -580,6 +581,43 @@ with tabs[5]:
                     hide_index=True,
                 )
                 st.caption(sensitivity["warning"])
+
+                st.divider()
+                st.subheader("Escenarios históricos después de señales alcistas")
+                st.caption(
+                    "Estudio de eventos: una señal confirmada al cierre entra en la apertura siguiente "
+                    "y se evalúa a 5, 20 y 60 sesiones. Los eventos no se solapan dentro de cada horizonte. "
+                    "Se usan los mismos costos y supuestos de deslizamiento del backtest."
+                )
+                try:
+                    forward = historical_signal_scenarios(
+                        bt_data,
+                        horizons=(5, 20, 60),
+                        entry_score=bt_entry,
+                        initial_cop=bt_capital,
+                        buy_fee_pct=bt_buy_fee,
+                        sell_fee_pct=bt_sell_fee,
+                        buy_slippage_pct=bt_buy_slippage,
+                        sell_slippage_pct=bt_sell_slippage,
+                        buy_fixed_cop=bt_buy_fixed,
+                        sell_fixed_cop=bt_sell_fixed,
+                        min_events=30,
+                    )
+                    forward_rows = [
+                        {key: value for key, value in scenario.items() if key != "events"}
+                        for scenario in forward["scenarios"]
+                    ]
+                    st.dataframe(pd.DataFrame(forward_rows), use_container_width=True, hide_index=True)
+                    for scenario in forward["scenarios"]:
+                        if scenario["sample_status"] == "INSUFFICIENT_SAMPLE":
+                            st.warning(
+                                f"Horizonte {scenario['horizon_sessions']} sesiones: "
+                                f"solo {scenario['event_count']} eventos no solapados; "
+                                "muestra insuficiente para una lectura descriptiva estable."
+                            )
+                    st.warning(forward["warning"])
+                except ValueError as scenario_error:
+                    st.info(f"No se pudieron construir escenarios históricos: {scenario_error}")
             except ValueError as wf_error:
                 st.info(f"No hay histórico suficiente para walk-forward: {wf_error}")
 
