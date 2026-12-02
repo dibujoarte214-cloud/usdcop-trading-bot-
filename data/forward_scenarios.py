@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 import pandas as pd
-from data.backtest import technical_score
+from data.backtest import INDICATOR_WARMUP_SESSIONS, technical_score
 
 
 def historical_signal_scenarios(
@@ -58,8 +58,11 @@ def historical_signal_scenarios(
         raise ValueError('Las comisiones deben ser inferiores al 100%.')
     if buy_slippage_pct >= 100 or sell_slippage_pct >= 100:
         raise ValueError('El deslizamiento debe ser inferior al 100%.')
-    if len(data) < 205 + max(horizons):
-        raise ValueError('Histórico insuficiente: se requieren 205 sesiones de inicialización y el horizonte completo.')
+    if len(data) < INDICATOR_WARMUP_SESSIONS + max(horizons):
+        raise ValueError(
+            f'Histórico insuficiente: se requieren {INDICATOR_WARMUP_SESSIONS} sesiones '
+            'para estabilizar indicadores y el horizonte completo.'
+        )
 
     frame = data[['open', 'close']].copy().sort_index()
     for column in ('open', 'close'):
@@ -80,7 +83,7 @@ def historical_signal_scenarios(
     regime_scenarios = []
     for horizon in horizons:
         events, last_exit_index = [], -1
-        for signal_index in range(204, len(frame) - horizon):
+        for signal_index in range(INDICATOR_WARMUP_SESSIONS - 1, len(frame) - horizon):
             entry_index, exit_index = signal_index + 1, signal_index + horizon
             if exit_index >= len(frame) or entry_index <= last_exit_index:
                 continue
