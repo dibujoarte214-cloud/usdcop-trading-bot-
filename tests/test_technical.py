@@ -52,6 +52,11 @@ class TechnicalIndicatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             calculate_indicators(broken)
 
+    def test_rejects_duplicate_timestamps(self):
+        broken = pd.concat([self.data, self.data.iloc[[-1]]])
+        with self.assertRaisesRegex(ValueError, "fechas duplicadas"):
+            calculate_indicators(broken)
+
     def test_rejects_inconsistent_ohlc(self):
         broken = self.data.copy()
         broken.iloc[220, broken.columns.get_loc("high")] = 1
