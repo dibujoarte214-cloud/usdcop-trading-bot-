@@ -6,6 +6,9 @@ on:
       - dev/v3
     paths:
       - .github/workflows/run-market-data-once.yml
+      - scripts/check_market_data_live.py
+      - data/market_data.py
+      - data/quality.py
 
 jobs:
   market-data-live-check:
