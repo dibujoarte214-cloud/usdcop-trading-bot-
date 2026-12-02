@@ -91,6 +91,17 @@ class HistoricalSignalScenarioTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             historical_signal_scenarios(self.data, horizons=(5,), sell_slippage_pct=float("nan"))
 
+    def test_rejects_non_datetime_index(self):
+        invalid = self.data.reset_index(drop=True)
+        with self.assertRaises(ValueError):
+            historical_signal_scenarios(invalid, horizons=(5,))
+
+    def test_rejects_fixed_sell_fee_that_exceeds_event_proceeds(self):
+        with self.assertRaises(ValueError):
+            historical_signal_scenarios(
+                self.data, horizons=(5,), min_events=2, sell_fixed_cop=1_000_000
+            )
+
     def test_rejects_duplicate_dates_and_invalid_prices(self):
         duplicated = pd.concat([self.data.iloc[:10], self.data.iloc[[9]], self.data.iloc[10:]])
         with self.assertRaises(ValueError):
