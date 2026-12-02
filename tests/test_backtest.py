@@ -138,6 +138,14 @@ class BacktestTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 backtest_long_usd(self.data, **kwargs)
 
+    def test_rejects_overlapping_or_reversed_signal_thresholds(self):
+        for kwargs in (
+            {"entry_score": 0, "exit_score": 0},
+            {"entry_score": -2, "exit_score": 2},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                backtest_long_usd(self.data, **kwargs)
+
     def test_rejects_missing_open_column(self):
         with self.assertRaises(ValueError):
             backtest_long_usd(self.data[["close"]])
