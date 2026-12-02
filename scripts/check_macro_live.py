@@ -1,5 +1,9 @@
 """Live smoke check for BanRep TPM and FOMC target-range data."""
 from datetime import date
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from data.macro_sources import fetch_rate_differential
 
