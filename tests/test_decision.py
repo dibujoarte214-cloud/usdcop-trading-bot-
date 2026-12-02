@@ -63,13 +63,16 @@ class ExitDecisionTests(unittest.TestCase):
         args.update(overrides)
         return evaluate_exit_decision(**args)
 
-    def test_bearish_alignment_and_existing_usd_position_recommend_sell(self):
-        self.assertEqual(self.evaluate()["decision"], "VENDER_USD")
+    def test_bearish_historical_alignment_does_not_authorize_unvalidated_sell(self):
+        result = self.evaluate()
+        self.assertEqual(result["decision"], "ESPERAR")
+        self.assertTrue(any("no está validada" in reason for reason in result["reasons"]))
 
     def test_no_usd_position_never_recommends_sell(self):
         self.assertEqual(self.evaluate(has_usd_position=False)["decision"], "ESPERAR")
 
-    def test_mixed_signals_wait(self):
+    def test_all_directional_sell_signals_remain_blocked_without_prospective_validation(self):
+        self.assertEqual(self.evaluate(technical_score=-5, fundamental_result={"status": "OK", "score": -5})["decision"], "ESPERAR")
         self.assertEqual(self.evaluate(technical_score=-1)["decision"], "ESPERAR")
         self.assertEqual(self.evaluate(fundamental_result={"status": "OK", "score": 1})["decision"], "ESPERAR")
 
