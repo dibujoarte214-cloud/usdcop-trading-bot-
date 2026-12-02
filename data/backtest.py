@@ -47,7 +47,7 @@ def backtest_long_usd(
     sell_fixed_cop: float = 0.0,
     entry_score: int = 3,
     exit_score: int = -3,
-    trade_start_index: int = 1,
+    trade_start_index: int = 205,
 ) -> dict:
     """Compare strategy, buy-and-hold USD and no-trade in COP.
 
@@ -95,8 +95,8 @@ def backtest_long_usd(
         raise ValueError("El umbral de entrada debe ser mayor que el umbral de salida para evitar señales solapadas.")
     if isinstance(trade_start_index, bool) or not isinstance(trade_start_index, int):
         raise ValueError("trade_start_index debe ser un entero.")
-    if not 1 <= trade_start_index < len(data):
-        raise ValueError("trade_start_index debe señalar una sesión posterior a la primera.")
+    if not 205 <= trade_start_index < len(data):
+        raise ValueError("trade_start_index debe reservar al menos 205 sesiones para inicializar los indicadores.")
 
     frame = data[["open", "close"]].copy()
     frame["open"] = pd.to_numeric(frame["open"], errors="coerce")
@@ -111,8 +111,8 @@ def backtest_long_usd(
         raise ValueError("El histórico contiene fechas duplicadas.")
     if not frame.index.is_monotonic_increasing:
         frame = frame.sort_index()
-    if len(frame) < 205:
-        raise ValueError("Histórico insuficiente: se requieren al menos 205 sesiones.")
+    if len(frame) < 206:
+        raise ValueError("Histórico insuficiente: se requieren al menos 206 sesiones para inicializar indicadores y evaluar operaciones.")
 
     frame["score"] = technical_score(frame["close"])
     frame["decision"] = 0
