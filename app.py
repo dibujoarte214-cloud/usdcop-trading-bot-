@@ -10,6 +10,7 @@ from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
 from data.backtest import backtest_long_usd, backtest_out_of_sample
 from data.validation import walk_forward_validation
+from data.sensitivity import sensitivity_analysis
 from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
@@ -310,6 +311,29 @@ with tabs[5]:
                 w4.metric("Ventanas que superan USD pasivo", f"{wf['strategy_outperformance_folds']} / {wf['n_splits']}")
                 st.dataframe(pd.DataFrame(wf["folds"]), use_container_width=True, hide_index=True)
                 st.caption(wf["warning"])
+
+                st.divider()
+                st.subheader("Sensibilidad a comisiones y umbrales")
+                st.caption(
+                    "Se comparan escenarios predefinidos de comisión y puntuación. "
+                    "La tabla es descriptiva: no selecciona automáticamente una configuración ganadora."
+                )
+                sensitivity = sensitivity_analysis(
+                    bt_data,
+                    fee_scenarios=(0.0, 0.5, 1.0),
+                    threshold_pairs=((2, -2), (3, -3), (4, -4)),
+                    n_splits=5,
+                    min_train_rows=205,
+                    initial_cop=bt_capital,
+                    buy_fixed_cop=bt_buy_fixed,
+                    sell_fixed_cop=bt_sell_fixed,
+                )
+                st.dataframe(
+                    pd.DataFrame(sensitivity["scenarios"]),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+                st.caption(sensitivity["warning"])
             except ValueError as wf_error:
                 st.info(f"No hay histórico suficiente para walk-forward: {wf_error}")
 
