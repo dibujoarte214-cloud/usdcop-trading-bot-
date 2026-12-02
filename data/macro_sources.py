@@ -399,8 +399,8 @@ def parse_dane_linked_index_workbook(content: bytes, *, as_of: Optional[date] = 
                 year_columns = {}
                 for column_index, value in enumerate(header):
                     try:
-                        year = int(str(value).strip())
-                    except (TypeError, ValueError):
+                        year = int(float(str(value).strip()))
+                    except (TypeError, ValueError, OverflowError):
                         continue
                     if 2003 <= year <= latest_year:
                         year_columns[column_index] = year
@@ -422,7 +422,11 @@ def parse_dane_linked_index_workbook(content: bytes, *, as_of: Optional[date] = 
                         if raw is None:
                             continue
                         if isinstance(raw, str):
-                            raw = raw.strip().replace(".", "").replace(",", ".")
+                            raw = raw.strip().replace(" ", "")
+                            if "," in raw and "." in raw:
+                                raw = raw.replace(".", "").replace(",", ".")
+                            elif "," in raw:
+                                raw = raw.replace(",", ".")
                         try:
                             value = float(raw)
                         except (TypeError, ValueError, OverflowError):
