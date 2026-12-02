@@ -105,3 +105,88 @@ def evaluate_decision(
         "Los filtros de datos, cotización y riesgo pasan, pero los sesgos no confirman una compra conjunta."
     ], "technical_score": technical_score, "fundamental_score": fundamental_score,
         "expected_net_return_pct": expected_edge, "estimated_drawdown_pct": estimated_risk}
+
+
+def evaluate_exit_decision(
+    *,
+    technical_score: int,
+    fundamental_result: dict,
+    data_status: str,
+    executable_quote_verified: bool,
+    quote_age_hours: Optional[float],
+    has_usd_position: bool,
+    max_quote_age_hours: float = 1.0,
+) -> dict:
+    """Return VENDER_USD only for an existing USD position and aligned bearish signals.
+
+    This is a directional exit alert, not a price forecast. It deliberately
+    does not infer a user's holdings or execute a sale. Missing/stale data or
+    an unverified quote fail closed.
+    """
+    if isinstance(technical_score, bool) or not isinstance(technical_score, int) or not -5 <= technical_score <= 5:
+        raise ValueError("technical_score debe ser un entero entre -5 y 5.")
+    if not isinstance(fundamental_result, dict):
+        raise ValueError("Se requiere el resultado del motor fundamental.")
+    if not isinstance(has_usd_position, bool):
+        raise ValueError("has_usd_position debe ser booleano.")
+    quote_limit = _finite_number(max_quote_age_hours, "Antigüedad máxima de cotización")
+    if quote_limit <= 0:
+        raise ValueError("La antigüedad máxima de cotización debe ser positiva.")
+
+    reasons = []
+    if data_status != "OK":
+        reasons.append("La calidad de los datos no está en estado OK.")
+    if executable_quote_verified is not True:
+        reasons.append("No hay una cotización de venta vigente y verificada.")
+    if quote_age_hours is None:
+        reasons.append("No se conoce la antigüedad de la cotización.")
+    else:
+        age = _finite_number(quote_age_hours, "Antigüedad de cotización")
+        if age < 0:
+            raise ValueError("La antigüedad de cotización no puede ser negativa.")
+        if age > quote_limit:
+            reasons.append("La cotización de venta está desactualizada.")
+
+    if fundamental_result.get("status") != "OK" or fundamental_result.get("score") is None:
+        fundamental_score = None
+        reasons.append("El análisis fundamental no tiene datos suficientes.")
+    else:
+        fundamental_score = _finite_number(fundamental_result["score"], "Puntuación fundamental")
+        if not -5 <= fundamental_score <= 5:
+            raise ValueError("La puntuación fundamental debe estar entre -5 y 5.")
+
+    if reasons:
+        return {
+            "decision": "NO_OPERAR",
+            "reasons": reasons,
+            "technical_score": technical_score,
+            "fundamental_score": fundamental_score,
+        }
+
+    if not has_usd_position:
+        return {
+            "decision": "ESPERAR",
+            "reasons": ["No se ha indicado una posición actual en USD; no hay dólares que recomendar vender."],
+            "technical_score": technical_score,
+            "fundamental_score": fundamental_score,
+        }
+
+    if technical_score <= -3 and fundamental_score <= -2:
+        return {
+            "decision": "VENDER_USD",
+            "reasons": [
+                "Los sesgos técnico y fundamental coinciden a la baja para USD/COP.",
+                "Se indicó que ya existe una posición en USD.",
+                "La cotización de venta está verificada y vigente.",
+                "La señal es una alerta direccional; revisa el resultado neto después de costos antes de decidir.",
+            ],
+            "technical_score": technical_score,
+            "fundamental_score": fundamental_score,
+        }
+
+    return {
+        "decision": "ESPERAR",
+        "reasons": ["Los filtros pasan, pero no existe confirmación bajista conjunta suficiente para recomendar vender USD."],
+        "technical_score": technical_score,
+        "fundamental_score": fundamental_score,
+    }
