@@ -384,7 +384,7 @@ with tabs[4]:
     st.warning("Estimación manual, no una orden ni una garantía de ejecución. Si Littio aplica un cargo de otra forma, usa el monto neto que realmente recibirías para contrastar el cálculo.")
 with tabs[5]:
     st.subheader("Backtesting histórico — estrategia técnica exploratoria")
-    st.warning("Simulación sobre COP=X de Yahoo Finance, no precios ejecutables de Littio. No prueba rentabilidad futura. Incluye las comisiones y cargos que introduzcas, pero no modela deslizamiento, impuestos, liquidez ni diferencias de cotización.")
+    st.warning("Simulación sobre COP=X de Yahoo Finance, no precios ejecutables de Littio. No prueba rentabilidad futura. Incluye comisiones, cargos fijos y un supuesto configurable de deslizamiento; no modela impuestos, liquidez, latencia ni todas las diferencias de ejecución.")
     if raw.empty or not {"open", "close"}.issubset(raw.columns):
         st.error("No hay datos OHLC utilizables para ejecutar el backtest.")
     else:
@@ -394,16 +394,18 @@ with tabs[5]:
             bt_years = st.selectbox("Periodo histórico", [1, 2, 3, 5], index=3, format_func=lambda value: f"Últimos {value} años")
             bt_buy_fee = st.number_input("Comisión de compra (%)", min_value=0.0, max_value=99.99, value=0.0, step=0.1, key="bt_buy_fee")
             bt_buy_fixed = st.number_input("Cargo fijo de compra (COP)", min_value=0.0, value=0.0, step=100.0, key="bt_buy_fixed")
+            bt_buy_slippage = st.number_input("Deslizamiento supuesto de compra (%)", min_value=0.0, max_value=99.0, value=0.1, step=0.05, key="bt_buy_slippage")
         with bt_col2:
             bt_sell_fee = st.number_input("Comisión de venta (%)", min_value=0.0, max_value=99.99, value=0.0, step=0.1, key="bt_sell_fee")
             bt_sell_fixed = st.number_input("Cargo fijo de venta (COP)", min_value=0.0, value=0.0, step=100.0, key="bt_sell_fixed")
+            bt_sell_slippage = st.number_input("Deslizamiento supuesto de venta (%)", min_value=0.0, max_value=99.0, value=0.1, step=0.05, key="bt_sell_slippage")
             bt_entry = st.slider("Puntuación mínima para comprar", min_value=1, max_value=5, value=3, key="bt_entry")
             bt_exit = st.slider("Puntuación máxima para vender", min_value=-5, max_value=-1, value=-3, key="bt_exit")
-        st.caption("La señal se calcula al cierre de una sesión y la operación se simula en la apertura de la siguiente. La estrategia solo mantiene USD o COP: no usa apalancamiento ni posiciones cortas.")
+        st.caption("La señal se calcula al cierre y se ejecuta en la apertura siguiente. El deslizamiento empeora el precio de compra y reduce el de venta; es un supuesto de estrés configurable, no una estimación observada de Littio. La estrategia no usa apalancamiento ni posiciones cortas.")
         try:
             bt_start = raw.index.max() - pd.Timedelta(days=365 * bt_years)
             bt_data = raw.loc[raw.index >= bt_start, ["open", "close"]].copy()
-            result = backtest_long_usd(bt_data, initial_cop=bt_capital, buy_fee_pct=bt_buy_fee, sell_fee_pct=bt_sell_fee, buy_fixed_cop=bt_buy_fixed, sell_fixed_cop=bt_sell_fixed, entry_score=bt_entry, exit_score=bt_exit)
+            result = backtest_long_usd(bt_data, initial_cop=bt_capital, buy_fee_pct=bt_buy_fee, sell_fee_pct=bt_sell_fee, buy_fixed_cop=bt_buy_fixed, sell_fixed_cop=bt_sell_fixed, buy_slippage_pct=bt_buy_slippage, sell_slippage_pct=bt_sell_slippage, entry_score=bt_entry, exit_score=bt_exit)
             st.caption(f"Periodo evaluado: {result['start_date'][:10]} a {result['end_date'][:10]} · {len(bt_data)} observaciones")
             m1, m2, m3 = st.columns(3)
             m1.metric("Estrategia técnica", f"${result['strategy_final_cop']:,.0f} COP", f"{result['strategy_return_pct']:+.2f}%")
@@ -442,6 +444,8 @@ with tabs[5]:
                     sell_fee_pct=bt_sell_fee,
                     buy_fixed_cop=bt_buy_fixed,
                     sell_fixed_cop=bt_sell_fixed,
+                    buy_slippage_pct=bt_buy_slippage,
+                    sell_slippage_pct=bt_sell_slippage,
                     entry_score=bt_entry,
                     exit_score=bt_exit,
                 )
@@ -497,6 +501,8 @@ with tabs[5]:
                     sell_fee_pct=bt_sell_fee,
                     buy_fixed_cop=bt_buy_fixed,
                     sell_fixed_cop=bt_sell_fixed,
+                    buy_slippage_pct=bt_buy_slippage,
+                    sell_slippage_pct=bt_sell_slippage,
                     entry_score=bt_entry,
                     exit_score=bt_exit,
                 )
@@ -527,14 +533,16 @@ with tabs[5]:
                 st.warning(regime_summary["warning"])
 
                 st.divider()
-                st.subheader("Sensibilidad a comisiones y umbrales")
+                st.subheader("Sensibilidad a comisiones, deslizamiento y umbrales")
                 st.caption(
-                    "Se comparan escenarios predefinidos de comisión y puntuación. "
-                    "La tabla es descriptiva: no selecciona automáticamente una configuración ganadora."
+                    "Se comparan 27 escenarios: 3 niveles de comisión, 3 de deslizamiento simétrico "
+                    "(0%, 0,1%, 0,25%) y 3 pares de umbrales. Es una cuadrícula descriptiva; "
+                    "no selecciona automáticamente una configuración ganadora."
                 )
                 sensitivity = sensitivity_analysis(
                     bt_data,
                     fee_scenarios=(0.0, 0.5, 1.0),
+                    slippage_scenarios=(0.0, 0.1, 0.25),
                     threshold_pairs=((2, -2), (3, -3), (4, -4)),
                     n_splits=5,
                     min_train_rows=205,
