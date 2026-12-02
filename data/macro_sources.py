@@ -117,13 +117,6 @@ def fetch_macro_observations(
                 "reason": str(exc),
             }
 
-    rate_observation, rate_diagnostics = fetch_rate_differential(
-        as_of=today, lookback_days=max(lookback_days, 60), session=client, timeout=timeout
-    )
-    if rate_observation is not None:
-        observations["rate_differential_colombia_us"] = rate_observation
-    diagnostics["rate_differential_colombia_us"] = rate_diagnostics
-
     return observations, diagnostics
 
 
