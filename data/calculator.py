@@ -115,3 +115,55 @@ def required_sell_price_for_target_return(
         raise ValueError("Los costos dejan un monto convertible no válido.")
     target_cop_proceeds = cop_invested * (1 + target_return_pct / 100)
     return (target_cop_proceeds + sell_fixed_cop) / net_sale_factor
+
+
+
+def calculate_usd_position_exit(
+    usd_quantity: float,
+    average_entry_price_cop: float,
+    current_sell_quote_cop: float,
+    sell_fee_pct: float = 0.0,
+    sell_fixed_cop: float = 0.0,
+) -> dict[str, float]:
+    """Estimate net COP and P/L for selling an existing USD position.
+
+    average_entry_price_cop is the user's all-in historical cost per USD;
+    acquisition fees must not be charged again. The current sell quote already
+    includes the platform spread, so no additional spread/slippage is applied.
+    """
+    values = {
+        "cantidad USD": usd_quantity,
+        "costo promedio de adquisición": average_entry_price_cop,
+        "cotización actual de venta": current_sell_quote_cop,
+        "comisión de venta (%)": sell_fee_pct,
+        "cargo fijo de venta": sell_fixed_cop,
+    }
+    for label, value in values.items():
+        try:
+            finite = math.isfinite(float(value))
+        except (TypeError, ValueError, OverflowError):
+            finite = False
+        if not finite:
+            raise ValueError(f"El valor de {label} debe ser un número finito.")
+        if value < 0:
+            raise ValueError(f"El valor de {label} no puede ser negativo.")
+    if usd_quantity <= 0 or average_entry_price_cop <= 0 or current_sell_quote_cop <= 0:
+        raise ValueError("La cantidad USD y los precios deben ser mayores que cero.")
+    if sell_fee_pct >= 100:
+        raise ValueError("La comisión de venta debe ser inferior al 100%.")
+
+    cost_basis_cop = usd_quantity * average_entry_price_cop
+    gross_sale_cop = usd_quantity * current_sell_quote_cop
+    net_proceeds_cop = gross_sale_cop * (1 - sell_fee_pct / 100) - sell_fixed_cop
+    net_pnl_cop = net_proceeds_cop - cost_basis_cop
+    break_even_sell_price = (
+        cost_basis_cop + sell_fixed_cop
+    ) / (usd_quantity * (1 - sell_fee_pct / 100))
+    return {
+        "cost_basis_cop": cost_basis_cop,
+        "gross_sale_cop": gross_sale_cop,
+        "net_proceeds_cop": net_proceeds_cop,
+        "net_pnl_cop": net_pnl_cop,
+        "net_return_pct": net_pnl_cop / cost_basis_cop * 100,
+        "break_even_sell_price": break_even_sell_price,
+    }
