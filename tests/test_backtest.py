@@ -33,6 +33,30 @@ class BacktestTests(unittest.TestCase):
         )
         self.assertLess(costly["buy_hold_final_cop"], free["buy_hold_final_cop"])
 
+    def test_slippage_reduces_strategy_and_buy_hold_results(self):
+        free = backtest_long_usd(self.data, entry_score=1, exit_score=-5)
+        slipped = backtest_long_usd(
+            self.data, entry_score=1, exit_score=-5,
+            buy_slippage_pct=0.5, sell_slippage_pct=0.5,
+        )
+        self.assertLess(slipped["buy_hold_final_cop"], free["buy_hold_final_cop"])
+        self.assertLess(slipped["strategy_final_cop"], free["strategy_final_cop"])
+        self.assertAlmostEqual(slipped["buy_slippage_pct"], 0.5)
+        self.assertAlmostEqual(slipped["sell_slippage_pct"], 0.5)
+
+    def test_trade_log_exposes_reference_and_execution_prices(self):
+        result = backtest_long_usd(
+            self.data, entry_score=1, exit_score=-5, buy_slippage_pct=1.0
+        )
+        buy = next(trade for trade in result["trades"] if trade["side"] == "BUY")
+        self.assertGreater(buy["execution_price"], buy["price"])
+
+    def test_rejects_invalid_slippage(self):
+        for invalid in (-0.1, 100.0, float("nan"), float("inf")):
+            for field in ("buy_slippage_pct", "sell_slippage_pct"):
+                with self.subTest(value=invalid, field=field), self.assertRaises(ValueError):
+                    backtest_long_usd(self.data, **{field: invalid})
+
     def test_equity_curves_include_final_liquidation_costs(self):
         result = backtest_long_usd(
             self.data, buy_fee_pct=1, sell_fee_pct=2,
