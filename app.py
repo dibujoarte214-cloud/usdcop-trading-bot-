@@ -9,6 +9,7 @@ from data.banrep import BanrepDataError, fetch_trm_history
 from data.quality import validate_market_data
 from data.provenance import build_market_data_metadata
 from data.backtest import backtest_long_usd, backtest_out_of_sample
+from data.validation import walk_forward_validation
 from data.technical import calculate_indicators
 from data.macro_sources import fetch_macro_observations, fetch_rate_differential, fetch_inflation_differential
 from data.fundamental import score_fundamentals
@@ -281,6 +282,36 @@ with tabs[5]:
                 )
             except ValueError as oos_error:
                 st.info(f"No hay suficiente histórico para la prueba fuera de muestra: {oos_error}")
+
+            st.divider()
+            st.subheader("Validación walk-forward — ventanas sucesivas")
+            st.caption(
+                "Cada ventana usa únicamente su propio periodo de prueba; el historial anterior "
+                "precarga los indicadores. Los parámetros permanecen fijos y no se ajustan "
+                "con los resultados de prueba."
+            )
+            try:
+                wf = walk_forward_validation(
+                    bt_data,
+                    n_splits=5,
+                    min_train_rows=205,
+                    initial_cop=bt_capital,
+                    buy_fee_pct=bt_buy_fee,
+                    sell_fee_pct=bt_sell_fee,
+                    buy_fixed_cop=bt_buy_fixed,
+                    sell_fixed_cop=bt_sell_fixed,
+                    entry_score=bt_entry,
+                    exit_score=bt_exit,
+                )
+                w1, w2, w3, w4 = st.columns(4)
+                w1.metric("Retorno medio por ventana", f"{wf['strategy_mean_return_pct']:+.2f}%")
+                w2.metric("Retorno compuesto indicativo", f"{wf['strategy_compounded_return_pct']:+.2f}%")
+                w3.metric("Ventanas positivas", f"{wf['strategy_positive_folds']} / {wf['n_splits']}")
+                w4.metric("Ventanas que superan USD pasivo", f"{wf['strategy_outperformance_folds']} / {wf['n_splits']}")
+                st.dataframe(pd.DataFrame(wf["folds"]), use_container_width=True, hide_index=True)
+                st.caption(wf["warning"])
+            except ValueError as wf_error:
+                st.info(f"No hay histórico suficiente para walk-forward: {wf_error}")
 
             if result["strategy_return_pct"] <= result["buy_hold_return_pct"] and result["strategy_return_pct"] <= 0:
                 st.warning("En este periodo y con estos costos, la estrategia no superó comprar y mantener ni conservar COP. No hay ventaja histórica demostrada.")
