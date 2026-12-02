@@ -677,7 +677,7 @@ else:
         technical_score=int(current_technical_score),
         fundamental_result=fundamental,
         data_status=quality_report.status,
-        executable_quote_verified=True,
+        quote_confirmed_by_user=True,
         quote_age_hours=float(quote_age_minutes) / 60.0,
         has_usd_position=has_usd_position,
     )
